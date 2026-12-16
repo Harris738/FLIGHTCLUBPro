@@ -68,8 +68,6 @@ window.setOutMode = (mode) => {
 };
 
 // --- INITIALISIERUNG ---
-// Da addPlayerField in deinem alten Code eine Hilfsfunktion war,
-// die den ersten Chip (Dich) erzeugt hat, rufen wir hier stattdessen renderPlayerChips auf.
 window.addEventListener("DOMContentLoaded", () => {
   renderPlayerChips();
 });
@@ -82,7 +80,6 @@ auth.onAuthStateChanged((user) => {
       photoURL: null,
     };
 
-    // Echtzeit-Listener für dein Foto (nur für deinen Chip im Counter-Setup)
     onValue(ref(db, `users/${user.uid}/photo`), (snapshot) => {
       const photoData = snapshot.val();
       if (photoData) {
@@ -90,11 +87,9 @@ auth.onAuthStateChanged((user) => {
       } else {
         currentUserData.photoURL = `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUserData.name)}&background=d4af37&color=fff`;
       }
-      // Aktualisiert nur den Spieler-Chip im Setup
       updateHostData();
     });
 
-    // Echtzeit-Listener für den Namen
     onValue(ref(db, `users/${user.uid}/username`), (snap) => {
       if (snap.exists()) {
         currentUserData.name = snap.val();
@@ -108,10 +103,6 @@ auth.onAuthStateChanged((user) => {
   }
 });
 
-/**
-- Hilfsfunktion, um die Spielerliste (Counter-Setup)
-- mit den aktuellen User-Daten synchron zu halten.
- */
 function updateHostData() {
   if (currentUserData) {
     if (selectedPlayers.length === 0) {
@@ -123,7 +114,6 @@ function updateHostData() {
   renderPlayerChips();
 }
 
-// Öffnet das Fenster für einen NEUEN Spieler (Klick auf das +)
 window.triggerAddPlayer = () => {
   if (selectedPlayers.length >= 4) return;
   editingPlayerIndex = null;
@@ -159,7 +149,6 @@ window.handlePromptConfirm = () => {
   renderPlayerChips();
 };
 
-// --- RENDER FUNKTION ---
 function renderPlayerChips() {
   const container = document.getElementById("player-chips-container");
   if (!container) return;
@@ -175,7 +164,6 @@ function renderPlayerChips() {
     const chip = document.createElement("div");
     chip.className = "player-chip";
 
-    // Prüfen: Ist dies der eingeloggte User (Index 0)?
     if (index === 0 && currentUserData) {
       chip.classList.add("host-user");
       chip.innerHTML = `
@@ -190,7 +178,6 @@ function renderPlayerChips() {
         <div class="chip-name" onclick="triggerEditPlayer(${index})">${name}</div>
       `;
     } else {
-      // Normale Gäste-Chips
       chip.innerHTML = `
         <div class="remove-chip" onclick="event.stopPropagation(); removePlayerChip(${index})">✕</div>
         <div class="chip-avatar" onclick="triggerEditPlayer(${index})">${name.charAt(0).toUpperCase()}</div>
@@ -207,9 +194,7 @@ function renderPlayerChips() {
 }
 
 window.removePlayerChip = (index) => {
-  // Host (Spieler 1) kann nicht gelöscht werden
   if (index === 0) return;
-
   selectedPlayers.splice(index, 1);
   renderPlayerChips();
 };
@@ -306,32 +291,24 @@ function getCheckout(score) {
 
   if (score > 170 || score < 2) return "";
   if (bogeys.includes(score)) {
-    return "KEIN FINISH MÖGLICH"; // Anzeige für Bogey-Zahlen
+    return "KEIN FINISH MÖGLICH";
   }
-  // 2. Volle Tabelle prüfen
   if (checkouts[score]) return checkouts[score];
 
-  // 3. Direkte Doppel (2-40 gerade & 50)
   if (score <= 40 && score % 2 === 0) return "D" + score / 2;
   if (score === 50) return "BULLSEYE";
 
-  // 4. Zahlen unter 60 (Präzise 2-Dart Kombinationen)
   if (score < 60) {
     if (score % 2 !== 0) {
-      // Ungerade: Single werfen um auf ein gerades Doppel zu kommen
-      // Wir versuchen immer, auf D20, D16 oder D12 zu kommen
       if (score > 41) return "S" + (score - 40) + " D20";
       if (score > 33) return "S" + (score - 32) + " D16";
       return "S" + (score - (score - 1)) + " D" + (score - 1) / 2;
     } else {
-      // Gerade Zahlen über 40 (z.B. 44, 58)
       return "S" + (score - 40) + " D20";
     }
   }
 
-  // 5. Zahlen von 61 bis 100 (2-Dart Finishes)
   if (score <= 100) {
-    // Wir versuchen es erst mit T20, dann T19, dann T18 etc.
     const targets = [20, 19, 18, 17, 16, 15];
     for (let t of targets) {
       let rest = score - t * 3;
@@ -339,9 +316,8 @@ function getCheckout(score) {
         return "T" + t + " D" + rest / 2;
       }
     }
-    // Falls kein Triple passt, versuchen wir Single + Double (für kleine Scores < 70)
     if (score <= 70) {
-      let sRest = score - 20; // Versuch über S20
+      let sRest = score - 20;
       if (sRest > 0 && sRest <= 40 && sRest % 2 === 0)
         return "S20 D" + sRest / 2;
     }
@@ -385,15 +361,16 @@ function updateActiveUI() {
 }
 
 window.startDartGame = () => {
-  // 1. Check: Hat der User überhaupt Spieler per Chip hinzugefügt?
   if (selectedPlayers.length === 0) {
     alert("Bitte füge mindestens einen Spieler hinzu!");
     return;
   }
 
+  const summaryModal = document.getElementById("match-summary-modal");
+  if (summaryModal) summaryModal.style.display = "none";
+
   showView("counter-arena");
 
-  // --- Header-Buttons tauschen ---
   const menuBtn = document.getElementById("menu-toggle");
   const abortBtn = document.getElementById("abort-btn");
   if (menuBtn) menuBtn.style.display = "none";
@@ -405,24 +382,28 @@ window.startDartGame = () => {
       ? Math.ceil(selectedLegsCount / 2)
       : selectedLegsCount;
 
-  // 2. Spieler initialisieren (inkl. Match-weite Average-Zähler)
   let players = selectedPlayers.map((name) => ({
     name: name,
     score: s,
     legs: 0,
     totalPoints: 0,
     throws: 0,
+    first9Total: 0,
+    first9Throws: 0,
     matchTotalPoints: 0,
     matchThrows: 0,
+    matchFirst9Total: 0,
+    matchFirst9Throws: 0,
+    bestLegDarts: null,
+    highScore: 0,
+    lastCheckoutDart: null,
   }));
 
-  // --- WICHTIG: ATTRIBUT FÜR DAS FOCUS-LAYOUT SETZEN ---
   const grid = document.querySelector(".score-grid");
   if (grid) {
     grid.setAttribute("data-players", players.length);
   }
 
-  // Das Spiel-Objekt initialisieren (inkl. neuer Einstellungen)
   dartGame = {
     players: players,
     activePlayerIndex: 0,
@@ -434,17 +415,13 @@ window.startDartGame = () => {
   };
   dartGameHistory = null;
 
-  // 3. Karten-Display Logik (Namen in die Arena schreiben)
   for (let i = 1; i <= 4; i++) {
     const card = document.getElementById(`side-p${i}`);
     if (card) {
       if (i <= players.length) {
         card.style.display = "flex";
-        // Den Namen aus dem Objekt in das Namensfeld der Karte schreiben
         const nameTag = document.getElementById(`disp-p${i}-name`);
         if (nameTag) nameTag.innerText = players[i - 1].name;
-
-        // Score-Anzeige auf Startwert setzen
         const scoreTag = document.getElementById(`score-p${i}`);
         if (scoreTag) scoreTag.innerText = s;
       } else {
@@ -456,7 +433,6 @@ window.startDartGame = () => {
   document.getElementById("counter-setup").style.display = "none";
   document.getElementById("counter-arena").style.display = "flex";
 
-  // Fokus setzen (optional für Numpad)
   setTimeout(() => {
     const input = document.getElementById("points-input");
     if (input) input.focus();
@@ -467,17 +443,14 @@ window.startDartGame = () => {
 
 window.resetDartGame = () => {
   if (confirm("Match abbrechen?")) {
-    // Zurück zur Setup-View (Burger wieder einblenden über showView)
     if (typeof showView === "function") {
       showView("view-counter");
     }
 
-    // --- NEU: Header-Buttons zurücktauschen ---
     const menuBtn = document.getElementById("menu-toggle");
     const abortBtn = document.getElementById("abort-btn");
     if (menuBtn) menuBtn.style.display = "flex";
     if (abortBtn) abortBtn.style.display = "none";
-    // -------------------------------------------
 
     document.getElementById("counter-setup").style.display = "block";
     document.getElementById("counter-arena").style.display = "none";
@@ -504,15 +477,18 @@ window.submitPoints = () => {
   const newScore = oldScore - val;
   const isSingleOut = dartGame.outMode === "single";
 
-  // --- FIRST 9 ZÄHLUNG ---
-  if (dartGame.activePlayerIndex === 0 && currentPlayer.throws < 3) {
+  // --- FIRST 9 ZÄHLUNG (Leg & Match für alle Spieler) ---
+  if (currentPlayer.throws < 3) {
     currentPlayer.first9Total = (currentPlayer.first9Total || 0) + val;
-    // Wir zählen die Aufnahmen (throws), um später durch die richtige Anzahl zu teilen
     currentPlayer.first9Throws = (currentPlayer.first9Throws || 0) + 1;
+    currentPlayer.matchFirst9Total =
+      (currentPlayer.matchFirst9Total || 0) + val;
+    currentPlayer.matchFirst9Throws =
+      (currentPlayer.matchFirst9Throws || 0) + 1;
   }
 
   if (newScore === 0) {
-    // 1. DIREKTER SIEG
+    // 1. DIREKTER SIEG (Leg)
     document.getElementById("checkout-modal").style.display = "flex";
     window.lastWinningVal = val;
   } else if (newScore < (isSingleOut ? 0 : 2)) {
@@ -522,7 +498,7 @@ window.submitPoints = () => {
       (dartGame.activePlayerIndex + 1) % dartGame.players.length;
     updateActiveUI();
   } else {
-    // 3. NORMALER WURF: Prüfen auf Doppel-Möglichkeit (nur bei Double Out)
+    // 3. NORMALER WURF
     const isPotentiallyAtDouble = oldScore <= 170 && newScore <= 50;
 
     if (
@@ -533,13 +509,15 @@ window.submitPoints = () => {
       window.pendingPoints = val;
       document.getElementById("double-attempt-modal").style.display = "flex";
     } else {
-      // Kein Doppel möglich oder Single Out: Direkt weiter
       currentPlayer.score = newScore;
       currentPlayer.totalPoints += val;
       currentPlayer.throws++;
       currentPlayer.matchTotalPoints =
         (currentPlayer.matchTotalPoints || 0) + val;
       currentPlayer.matchThrows = (currentPlayer.matchThrows || 0) + 1;
+      if (val > (currentPlayer.highScore || 0)) {
+        currentPlayer.highScore = val;
+      }
       dartGame.activePlayerIndex =
         (dartGame.activePlayerIndex + 1) % dartGame.players.length;
       updateActiveUI();
@@ -551,21 +529,20 @@ window.submitPoints = () => {
 };
 
 window.confirmDoubleAttempts = (attempts) => {
-  // Modal schließen
   document.getElementById("double-attempt-modal").style.display = "none";
 
-  const currentPlayer = dartGame.players[0]; // Deine Stats
-  const val = window.pendingPoints; // Die vorhin gespeicherten Punkte
+  const currentPlayer = dartGame.players[0];
+  const val = window.pendingPoints;
 
-  // Verpasste Doppel tracken
   currentPlayer.missedDoubles = (currentPlayer.missedDoubles || 0) + attempts;
-
-  // Punkte anrechnen & Spieler wechseln
   currentPlayer.score -= val;
   currentPlayer.totalPoints += val;
   currentPlayer.throws++;
   currentPlayer.matchTotalPoints = (currentPlayer.matchTotalPoints || 0) + val;
   currentPlayer.matchThrows = (currentPlayer.matchThrows || 0) + 1;
+  if (val > (currentPlayer.highScore || 0)) {
+    currentPlayer.highScore = val;
+  }
 
   dartGame.activePlayerIndex =
     (dartGame.activePlayerIndex + 1) % dartGame.players.length;
@@ -573,120 +550,117 @@ window.confirmDoubleAttempts = (attempts) => {
   updateActiveUI();
 };
 
-// --- 2. NEUE FUNKTION: WENN DU AUF 1, 2 ODER 3 IM MODAL KLICKST ---
+// --- 2. CHECKOUT BESTÄTIGEN (NAHTLOSES NÄCHSTES LEG & 1 EINTRAG PRO MATCH IN FIREBASE) ---
 window.confirmCheckout = (checkoutDarts) => {
   const currentPlayer = dartGame.players[dartGame.activePlayerIndex];
-  const val = window.lastWinningVal; // Der Wert vom Sieg-Wurf
+  const val = window.lastWinningVal;
 
-  // Modal wieder schließen
   document.getElementById("checkout-modal").style.display = "none";
 
-  // Check-Out-Wurf auch für den Match-Average erfassen
+  // Check-Out-Wurf für den Match-Average & High-Score erfassen
   currentPlayer.matchTotalPoints = (currentPlayer.matchTotalPoints || 0) + val;
   currentPlayer.matchThrows = (currentPlayer.matchThrows || 0) + 1;
+  currentPlayer.lastCheckoutDart = checkoutDarts;
+  if (val > (currentPlayer.highScore || 0)) {
+    currentPlayer.highScore = val;
+  }
+
+  // Darts für dieses Leg berechnen
+  const totalDartsInLeg = currentPlayer.throws * 3 + checkoutDarts;
+  if (
+    currentPlayer.bestLegDarts === null ||
+    totalDartsInLeg < currentPlayer.bestLegDarts
+  ) {
+    currentPlayer.bestLegDarts = totalDartsInLeg;
+  }
 
   currentPlayer.legs++;
 
   const matchWon =
     dartGame.legsToWin && currentPlayer.legs >= dartGame.legsToWin;
 
-  if (matchWon) {
-    const modeLabel =
-      dartGame.lengthMode === "bestof"
-        ? `Best of ${dartGame.targetLegs}`
-        : `First to ${dartGame.targetLegs}`;
-    alert(
-      `🏆 MATCH WIN! ${currentPlayer.name} gewinnt das Match (${modeLabel})!`,
-    );
-  } else {
-    alert("GAME SHOT! " + currentPlayer.name + " gewinnt das Leg.");
-  }
-
-  // --- BERECHNUNG DER DARTS FÜR DIESES LEG (NEU) ---
-  // (Anzahl der Aufnahmen - 1) * 3 + Darts im letzten Wurf
-  const totalDartsInLeg = (currentPlayer.throws - 1) * 3 + checkoutDarts;
-
-  // --- SPIEL AUTOMATISCH SPEICHERN ---
-  // Wir nutzen den Index-Check (0 = Host), damit nur DEINE Stats gespeichert werden
+  // --- PROFIL-REKORDE (High Finish & Bestes Leg) weiter pro gewonnenem Leg prüfen ---
   if (currentUser && dartGame.activePlayerIndex === 0) {
-    // 1. High Finish & Bestes Leg Check im User-Profil
     const userRef = ref(db, "users/" + currentUser.uid);
     get(userRef).then((snapshot) => {
       const userData = snapshot.val();
 
-      // High Finish Check
       const currentHigh =
         userData && userData.highFinish ? userData.highFinish : 0;
       if (val > currentHigh) {
         update(userRef, { highFinish: val });
-        console.log("Neuer Rekord (High Finish) gespeichert:", val);
       }
 
-      // Bestes Leg Check (NEU)
-      // Weniger Darts sind besser, daher prüfen wir auf den kleineren Wert
       const currentBestLeg =
         userData && userData.bestLeg ? userData.bestLeg : 999;
       if (totalDartsInLeg < currentBestLeg) {
         update(userRef, { bestLeg: totalDartsInLeg });
-        console.log("Neuer Rekord (Bestes Leg) gespeichert:", totalDartsInLeg);
       }
-    });
-
-    // 2. Average berechnen (über das gesamte Leg)
-    const sessionAvg = parseFloat(
-      ((currentPlayer.totalPoints / totalDartsInLeg) * 3).toFixed(2),
-    );
-
-    // 3. First 9 Average berechnen (NEU)
-    const dartsInFirst9 = (currentPlayer.first9Throws || 0) * 3;
-    const f9Avg =
-      dartsInFirst9 > 0
-        ? parseFloat(
-            ((currentPlayer.first9Total / dartsInFirst9) * 3).toFixed(2),
-          )
-        : 0;
-
-    // 4. In 'user_stats' speichern (Passend zum Dashboard & Pro Stats!)
-    const statsRef = ref(db, "user_stats");
-    push(statsRef, {
-      uid: currentUser.uid,
-      name:
-        "Training " +
-        dartGame.startScore +
-        " (" +
-        (dartGame.outMode === "single" ? "SO" : "DO") +
-        ")",
-      mode: "x01",
-      finalAvg: sessionAvg,
-      first9Avg: f9Avg, // Für die Trend-Analyse
-      dartsUsed: totalDartsInLeg, // Die Darts für dieses Leg
-      players: dartGame.players.map((p) => p.name),
-      createdAt: Date.now(),
-      checkoutDart: checkoutDarts,
     });
   }
 
-  // Bei Match-Gewinn zurück ins Setup
+  // Bei Match-Gewinn -> EINEN Gesamt-Eintrag in 'user_stats' speichern & Summary anzeigen
   if (matchWon) {
-    if (typeof showView === "function") {
-      showView("view-counter");
-    }
-    const menuBtn = document.getElementById("menu-toggle");
-    const abortBtn = document.getElementById("abort-btn");
-    if (menuBtn) menuBtn.style.display = "flex";
-    if (abortBtn) abortBtn.style.display = "none";
+    if (currentUser && dartGame.players.length > 0) {
+      const hostPlayer = dartGame.players[0]; // Angemeldeter User (Index 0)
+      const hostWon = dartGame.activePlayerIndex === 0;
+      const modeLabel =
+        dartGame.lengthMode === "bestof"
+          ? `Best of ${dartGame.targetLegs}`
+          : `First to ${dartGame.targetLegs}`;
+      const outShort = dartGame.outMode === "single" ? "SO" : "DO";
 
-    document.getElementById("counter-setup").style.display = "block";
-    document.getElementById("counter-arena").style.display = "none";
-    dartGameHistory = null;
+      const matchAvg =
+        hostPlayer.matchThrows > 0
+          ? parseFloat(
+              (hostPlayer.matchTotalPoints / hostPlayer.matchThrows).toFixed(2),
+            )
+          : 0;
+
+      const matchF9Avg =
+        hostPlayer.matchFirst9Throws > 0
+          ? parseFloat(
+              (
+                hostPlayer.matchFirst9Total / hostPlayer.matchFirst9Throws
+              ).toFixed(2),
+            )
+          : 0;
+
+      const scoreString = dartGame.players.map((p) => p.legs).join(":");
+      const resultText =
+        dartGame.players.length > 1
+          ? hostWon
+            ? "SIEG"
+            : "NIEDERLAGE"
+          : "Training";
+
+      const statsRef = ref(db, "user_stats");
+      push(statsRef, {
+        uid: currentUser.uid,
+        name: `${modeLabel} • ${dartGame.startScore} (${outShort}) — ${resultText} (${scoreString})`,
+        mode: "x01",
+        finalAvg: matchAvg,
+        first9Avg: matchF9Avg,
+        dartsUsed: hostPlayer.bestLegDarts || 0,
+        bestLeg: hostPlayer.bestLegDarts || null,
+        highScore: hostPlayer.highScore || 0,
+        players: dartGame.players.map((p) => p.name),
+        legsScore: scoreString,
+        winner: currentPlayer.name,
+        won: hostWon,
+        result: hostWon ? "WIN" : "LOSS",
+        createdAt: Date.now(),
+        checkoutDart: hostPlayer.lastCheckoutDart || checkoutDarts,
+      });
+    }
+
+    showMatchSummary(currentPlayer);
     return;
   }
 
-  // Spiel zurücksetzen für das nächste Leg
-  // (matchTotalPoints & matchThrows bleiben erhalten!)
+  // Nahtlos weiter ins nächste Leg (kein alert!)
   dartGame.players.forEach((p) => {
     p.score = dartGame.startScore;
-    // Stats für das neue Leg zurücksetzen (Wichtig für korrekte Darts-Zählung pro Leg)
     p.totalPoints = 0;
     p.throws = 0;
     p.first9Total = 0;
@@ -698,18 +672,103 @@ window.confirmCheckout = (checkoutDarts) => {
 
   updateActiveUI();
 };
-// Wartet, bis das Dokument geladen ist
+
+// --- MATCH-SUMMARY FUNKTIONEN ---
+function showMatchSummary(winner) {
+  const modal = document.getElementById("match-summary-modal");
+  if (!modal) return;
+
+  const winnerEl = document.getElementById("summary-winner-name");
+  const metaEl = document.getElementById("summary-match-meta");
+  const listEl = document.getElementById("summary-players-list");
+
+  const modeLabel =
+    dartGame.lengthMode === "bestof"
+      ? `Best of ${dartGame.targetLegs}`
+      : `First to ${dartGame.targetLegs}`;
+  const outLabel = dartGame.outMode === "single" ? "Single Out" : "Double Out";
+
+  if (winnerEl) winnerEl.innerText = winner.name.toUpperCase();
+  if (metaEl)
+    metaEl.innerText = `${modeLabel} • ${dartGame.startScore} • ${outLabel}`;
+
+  if (listEl) {
+    listEl.innerHTML = dartGame.players
+      .map((p) => {
+        const matchAvg =
+          p.matchThrows > 0
+            ? (p.matchTotalPoints / p.matchThrows).toFixed(2)
+            : "0.00";
+        const f9Avg =
+          p.matchFirst9Throws > 0
+            ? (p.matchFirst9Total / p.matchFirst9Throws).toFixed(2)
+            : "0.00";
+        const bestLeg = p.bestLegDarts ? `${p.bestLegDarts} Darts` : "-";
+        const isWinner = p.name === winner.name;
+
+        return `
+          <div class="summary-player-card ${isWinner ? "is-winner" : ""}">
+            <div class="summary-player-header">
+              <span class="summary-player-name">${p.name} ${isWinner ? "🏆" : ""}</span>
+              <span class="summary-player-legs">${p.legs} Legs</span>
+            </div>
+            <div class="summary-stats-grid">
+              <div class="summary-stat-item">
+                <span class="summary-stat-label">3-Dart Avg</span>
+                <span class="summary-stat-value">${matchAvg}</span>
+              </div>
+              <div class="summary-stat-item">
+                <span class="summary-stat-label">First 9 Avg</span>
+                <span class="summary-stat-value">${f9Avg}</span>
+              </div>
+              <div class="summary-stat-item">
+                <span class="summary-stat-label">Bestes Leg</span>
+                <span class="summary-stat-value">${bestLeg}</span>
+              </div>
+              <div class="summary-stat-item">
+                <span class="summary-stat-label">High Score</span>
+                <span class="summary-stat-value">${p.highScore || 0}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  modal.style.display = "flex";
+}
+
+window.rematchDartGame = () => {
+  const modal = document.getElementById("match-summary-modal");
+  if (modal) modal.style.display = "none";
+  window.startDartGame();
+};
+
+window.closeMatchSummary = () => {
+  const modal = document.getElementById("match-summary-modal");
+  if (modal) modal.style.display = "none";
+
+  if (typeof showView === "function") {
+    showView("view-counter");
+  }
+  const menuBtn = document.getElementById("menu-toggle");
+  const abortBtn = document.getElementById("abort-btn");
+  if (menuBtn) menuBtn.style.display = "flex";
+  if (abortBtn) abortBtn.style.display = "none";
+
+  document.getElementById("counter-setup").style.display = "block";
+  document.getElementById("counter-arena").style.display = "none";
+  dartGameHistory = null;
+};
+
 document.addEventListener("DOMContentLoaded", () => {
   const pointsInput = document.getElementById("points-input");
 
   if (pointsInput) {
     pointsInput.addEventListener("keydown", (event) => {
-      // Prüft auf "Enter" (Key-Code 13)
       if (event.key === "Enter") {
-        // Verhindert das Neuladen der Seite (falls der Input in einem Form-Tag ist)
         event.preventDefault();
-
-        // Ruft deine Senden-Funktion auf
         submitPoints();
       }
     });
@@ -722,6 +781,7 @@ window.undoLastMove = () => {
   dartGameHistory = null;
   updateActiveUI();
 };
+
 /* --- NUMPAD LOGIK --- */
 window.pressNum = (num) => {
   const input = document.getElementById("points-input");
@@ -731,7 +791,6 @@ window.pressNum = (num) => {
   } else if (num === "DEL") {
     input.value = input.value.slice(0, -1);
   } else {
-    // Dart-Scores sind maximal 3-stellig (0-180)
     if (input.value.length < 3) {
       input.value += num;
     }

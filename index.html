@@ -807,6 +807,39 @@
       </div>
     </div>
 
+    <!-- NEUES MATCH-SUMMARY OVERLAY -->
+    <div
+      id="match-summary-modal"
+      class="match-summary-overlay"
+      style="display: none"
+    >
+      <div class="match-summary-card">
+        <div class="summary-trophy">🏆</div>
+        <div class="summary-label">MATCH BEENDET</div>
+        <h2 class="summary-winner" id="summary-winner-name">-</h2>
+        <div class="summary-meta" id="summary-match-meta">-</div>
+
+        <div id="summary-players-list" class="summary-players-list"></div>
+
+        <div class="summary-actions">
+          <button
+            type="button"
+            class="summary-btn-close"
+            onclick="closeMatchSummary()"
+          >
+            Schließen
+          </button>
+          <button
+            type="button"
+            class="summary-btn-rematch"
+            onclick="rematchDartGame()"
+          >
+            Rematch
+          </button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="Logik/config.js"></script>
     <script type="module" src="Logik/auth.js"></script>
     <script type="module" src="Logik/counter.js"></script>
