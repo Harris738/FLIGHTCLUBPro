@@ -627,17 +627,15 @@ window.confirmCheckout = (checkoutDarts) => {
           : 0;
 
       const scoreString = dartGame.players.map((p) => p.legs).join(":");
-      const resultText =
+      const matchName =
         dartGame.players.length > 1
-          ? hostWon
-            ? "SIEG"
-            : "NIEDERLAGE"
-          : "Training";
+          ? `${modeLabel} • ${dartGame.startScore} (${outShort}) — ${scoreString}`
+          : `${modeLabel} • ${dartGame.startScore} (${outShort}) — Training ${scoreString}`;
 
       const statsRef = ref(db, "user_stats");
       push(statsRef, {
         uid: currentUser.uid,
-        name: `${modeLabel} • ${dartGame.startScore} (${outShort}) — ${resultText} (${scoreString})`,
+        name: matchName,
         mode: "x01",
         finalAvg: matchAvg,
         first9Avg: matchF9Avg,

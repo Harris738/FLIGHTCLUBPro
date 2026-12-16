@@ -95,7 +95,6 @@ window.toggleSidebar = function () {
 
 window.showView = function (viewId) {
   // 1. Check: Wenn der User zum Setup will, aber ein Spiel läuft -> Arena erzwingen
-  // 'dartGame' muss deine globale Variable sein, die das Spiel hält
   if (
     viewId === "view-counter" &&
     typeof dartGame !== "undefined" &&
@@ -122,7 +121,6 @@ window.showView = function (viewId) {
   const target = document.getElementById(viewId);
   if (target) {
     target.classList.add("active");
-    // WICHTIG: Arena braucht FLEX für das Layout, alles andere BLOCK
     if (viewId === "counter-arena") {
       target.style.display = "flex";
     } else {
@@ -162,7 +160,6 @@ window.showView = function (viewId) {
   const backBtn = document.getElementById("header-back-btn");
   const abortBtn = document.getElementById("abort-btn");
 
-  // Im Spiel (Arena) verstecken wir das Sandwich-Menü und zeigen den Abbrechen-Button
   if (menuBtn)
     menuBtn.style.display =
       viewId === "view-setup" ||
@@ -194,13 +191,12 @@ window.goBack = () => {
     window.showView("view-dashboard");
   }
 };
+
 // --- DASHBOARD NAVIGATION ---
-// Wartet, bis das Dokument geladen ist, und verknüpft die Kachel
 document.addEventListener("DOMContentLoaded", () => {
   const tournamentTile = document.getElementById("btn-dashboard-tournaments");
   if (tournamentTile) {
     tournamentTile.addEventListener("click", () => {
-      // Nutzt deine bestehende Funktion, um zum Creator/Manager zu wechseln
       window.showView("view-creator");
       console.log("Navigation: Dashboard -> Event Manager");
     });
@@ -216,13 +212,12 @@ window.loadProStats = () => {
     const userData = snap.val();
     const bestLegEl = document.getElementById("stat-best-leg");
     if (bestLegEl) {
-      // Zeigt den Rekordwert aus dem Profil an
       bestLegEl.innerText =
         userData && userData.bestLeg ? userData.bestLeg + " Darts" : "--";
     }
   });
 
-  // 2. Hol dir den aktuellen Dashboard-Average für den Trend-Vergleich
+  // 2. Aktueller Dashboard-Average für den Trend-Vergleich
   const dashAvgEl = document.getElementById("dash-avg");
   const currentGlobalAvg = dashAvgEl ? parseFloat(dashAvgEl.innerText) || 0 : 0;
 
@@ -254,7 +249,6 @@ window.loadProStats = () => {
       }
     });
 
-    // Update der Checkout-Kachel oben
     const avgCOEl = document.getElementById("stat-avg-checkout");
     if (avgCOEl) {
       avgCOEl.innerText =
@@ -273,13 +267,39 @@ window.loadProStats = () => {
       const trendIcon = isBetter ? "📈" : "📉";
       const trendColor = isBetter ? "var(--qualify-green)" : "var(--danger)";
 
+      // Badge für SIEG / NIEDERLAGE (nur wenn mehrere Spieler beteiligt waren)
+      let resultBadge = "";
+      if (
+        match.players &&
+        match.players.length > 1 &&
+        typeof match.won === "boolean"
+      ) {
+        const badgeText = match.won ? "SIEG" : "NIEDERLAGE";
+        const badgeColor = match.won ? "var(--qualify-green)" : "var(--danger)";
+        const badgeBg = match.won
+          ? "rgba(46, 204, 113, 0.15)"
+          : "rgba(231, 76, 60, 0.15)";
+        resultBadge = `<span style="display:inline-block; margin-left:6px; padding:2px 7px; border-radius:6px; font-size:0.62rem; font-weight:900; letter-spacing:0.5px; color:${badgeColor}; background:${badgeBg}; border:1px solid ${badgeColor}; vertical-align:middle;">${badgeText}</span>`;
+      }
+
+      const bestLegVal = match.bestLeg || match.dartsUsed || "?";
+      const avgVal =
+        typeof match.finalAvg === "number" ? match.finalAvg.toFixed(2) : "--";
+      const f9Val =
+        typeof match.first9Avg === "number" && match.first9Avg > 0
+          ? match.first9Avg.toFixed(2)
+          : "--";
+
       const item = document.createElement("div");
       item.className = "tournament-item";
       item.innerHTML = `
         <div style="flex:1;">
-          <div style="font-weight:bold; color:#fff;">${match.name} (${date})</div>
-          <div style="font-size:0.7rem; color:var(--gold);">
-            AVG: ${match.finalAvg.toFixed(2)} | 1st 9: ${match.first9Avg ? match.first9Avg.toFixed(2) : "--"} | Darts: ${match.dartsUsed || "?"}
+          <div style="font-weight:bold; color:#fff; font-size:0.9rem;">
+            ${match.name} <span style="opacity:0.55; font-weight:normal; font-size:0.75rem;">(${date})</span>
+            ${resultBadge}
+          </div>
+          <div style="font-size:0.7rem; color:var(--gold); margin-top:4px;">
+            AVG: ${avgVal} | 1st 9: ${f9Val} | Bestes Leg: ${bestLegVal} Darts
           </div>
         </div>
         <div class="tile-arrow" style="opacity:1; color: ${trendColor}; font-size: 1.2rem;">
