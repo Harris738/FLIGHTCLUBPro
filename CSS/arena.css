@@ -1032,6 +1032,14 @@ select#start-score {
 #ko-container .section-title:first-of-type {
   margin-top: 10px !important;
 }
+/* Solo-Spiel auf dem Handy: Karte über fast die volle Breite */
+@media (max-width: 767px) {
+  .score-grid[data-players="1"] .p-card {
+    flex: 1 1 100%;
+    max-width: calc(100% - 10px);
+    width: calc(100% - 10px);
+  }
+}
 
 /* ============================================================
    TABLET OPTIMIERUNG (Breiter als 768px)
