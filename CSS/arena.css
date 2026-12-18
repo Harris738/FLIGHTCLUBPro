@@ -130,16 +130,6 @@
   align-self: stretch; /* Zwingt die Karte, sich von oben bis unten zu dehnen */
 }
 
-/* 5. Numpad-Bereich: Klebt fest am unteren Rand */
-.arena-input-section {
-  background: rgba(13, 13, 13, 0.95);
-  border-top: 1px solid rgba(212, 175, 55, 0.3);
-  padding: 10px 10px 20px 10px;
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: auto; /* Drückt die Eingabe nach ganz unten */
-}
-
 /* --- OPTIK & STATI --- */
 .p-card.active-turn {
   background: var(--btn-grad);
@@ -608,45 +598,56 @@ select#start-score {
 .exit-btn {
   min-width: 40px;
 }
-/* --- NUMPAD DESIGN (UNTER DER LEISTE) --- */
+
+/* --- NUMPAD DESIGN (ZUSAMMENHÄNGENDER BLOCK) --- */
 .arena-input-section {
   background: rgba(13, 13, 13, 0.95);
   border-top: 1px solid rgba(212, 175, 55, 0.3);
-  padding: 15px 15px 30px 15px;
+  padding: 15px 15px 25px 15px;
   border-radius: 30px 30px 0 0;
   width: 100%;
   box-sizing: border-box;
+  margin-top: auto; /* Drückt die Eingabe nach ganz unten */
 }
 
 .numpad-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: 1px; /* Feine Trennlinie statt Lücke */
   max-width: 380px;
   margin: 0 auto;
+  background: rgba(255, 255, 255, 0.1); /* Farbe der Trennlinien */
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  border-radius: 18px;
+  overflow: hidden; /* Rundet die äußeren Ecken sauber ab */
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 .numpad-grid button {
-  height: 55px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
+  height: 58px;
+  border-radius: 0; /* Keine abgerundeten Einzeltasten mehr */
+  border: none;
+  background: #141414; /* Einheitliche dunkle Fläche */
   color: #fff;
-  font-size: 1.4rem;
-  font-weight: bold;
+  font-size: 1.45rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.1s ease;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Klick-Effekt: Knopf leuchtet kurz gold auf */
+/* Klick-Effekt: Fläche leuchtet sauber gold auf */
 .numpad-grid button:active {
   background: var(--gold);
   color: #000;
-  transform: scale(0.95);
+  transform: none;
 }
 
 .btn-clear {
   color: var(--danger) !important;
+  font-weight: 800;
 }
 
 /* Das Eingabefeld soll sich nicht wie ein Textfeld anfühlen */
@@ -654,6 +655,7 @@ select#start-score {
   cursor: default;
   background: transparent;
 }
+
 /* Container für die runden Icons */
 .player-chips-grid {
   display: flex;
@@ -1242,59 +1244,4 @@ select#start-score {
   background: var(--btn-grad);
   color: #000;
   box-shadow: 0 4px 14px rgba(212, 175, 55, 0.35);
-}
-/* --- NUMPAD DESIGN (ZUSAMMENHÄNGENDER BLOCK) --- */
-.arena-input-section {
-  background: rgba(13, 13, 13, 0.95);
-  border-top: 1px solid rgba(212, 175, 55, 0.3);
-  padding: 15px 15px 25px 15px;
-  border-radius: 30px 30px 0 0;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.numpad-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1px; /* Feine Trennlinie statt Lücke */
-  max-width: 380px;
-  margin: 0 auto;
-  background: rgba(255, 255, 255, 0.1); /* Farbe der Trennlinien */
-  border: 1px solid rgba(212, 175, 55, 0.2);
-  border-radius: 18px;
-  overflow: hidden; /* Rundet die äußeren Ecken sauber ab */
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-}
-
-.numpad-grid button {
-  height: 58px;
-  border-radius: 0; /* Keine abgerundeten Einzeltasten mehr */
-  border: none;
-  background: #141414; /* Einheitliche dunkle Fläche */
-  color: #fff;
-  font-size: 1.45rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Klick-Effekt: Fläche leuchtet sauber gold auf */
-.numpad-grid button:active {
-  background: var(--gold);
-  color: #000;
-  transform: none;
-}
-
-.btn-clear {
-  color: var(--danger) !important;
-  font-weight: 800;
-}
-
-/* Das Eingabefeld soll sich nicht wie ein Textfeld anfühlen */
-#points-input[readonly] {
-  cursor: default;
-  background: transparent;
 }
