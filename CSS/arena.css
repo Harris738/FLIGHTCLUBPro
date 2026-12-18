@@ -116,18 +116,13 @@
   grid-column: 1 !important;
   /* Streckt die Karte über die gesamte Höhe der rechten 3 Zeilen */
   grid-row: 1 / span 3 !important;
-
-  /* ÄNDERUNG: 'height: 100%' statt 60%, damit sie die volle Grid-Höhe nutzt */
   height: 100% !important;
-
-  /* ÄNDERUNG: Eine Mindesthöhe gibt ihr wieder Präsenz */
   min-height: 250px !important;
-
   display: flex !important;
   flex-direction: column !important;
-  justify-content: space-around !important; /* Verteilt Name und Score schön */
+  justify-content: space-around !important;
   padding: 15px;
-  align-self: stretch; /* Zwingt die Karte, sich von oben bis unten zu dehnen */
+  align-self: stretch;
 }
 
 /* --- OPTIK & STATI --- */
@@ -184,12 +179,11 @@
   text-transform: uppercase;
   letter-spacing: 1.5px;
   margin: 10px 0;
-  flex-shrink: 0; /* Verhindert, dass der Text zusammengedrückt wird */
+  flex-shrink: 0;
 }
 
 /* EINGABE-BEREICH (Unten) */
 .bottom-input-panel {
-  /* WICHTIG: margin-top: auto entfernen oder auf einen festen Wert setzen */
   margin-top: 0;
   padding: 10px 0;
   width: 100%;
@@ -202,22 +196,20 @@
   border-radius: 50px;
   display: flex;
   align-items: center;
-  /* Padding angepasst: Links Platz für Undo, Rechts bündig für den OK-Button */
   padding: 0 5px 0 15px;
-  gap: 0; /* Gap entfernt, damit die Elemente nahtlos aneinanderliegen */
+  gap: 0;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
   width: 85%;
   max-width: 380px;
-  height: 60px; /* Feste Höhe für ein einheitliches Bild */
+  height: 60px;
   transition: transform 0.2s ease;
   border: 1px solid rgba(212, 175, 55, 0.3);
   box-sizing: border-box;
 }
 
-/* Optional: Kleiner Effekt beim Tippen */
 .input-container-white:focus-within {
-  transform: translateY(-2px); /* Hebt sich leicht an */
-  box-shadow: 0 15px 35px rgba(212, 175, 55, 0.2); /* Goldener Schein */
+  transform: translateY(-2px);
+  box-shadow: 0 15px 35px rgba(212, 175, 55, 0.2);
 }
 
 .input-container-white input {
@@ -225,7 +217,7 @@
   border: none !important;
   background: transparent !important;
   color: #000 !important;
-  font-size: 1.8rem; /* Größer für den "Pro"-Look */
+  font-size: 1.8rem;
   font-weight: 900;
   text-align: center;
   outline: none;
@@ -236,9 +228,8 @@
 }
 
 .send-btn-green {
-  /* Nutze hier deinen Gold-Verlauf für den "Pro"-Look */
   background: var(--btn-grad, #2ecc71);
-  color: #000; /* Schwarz auf Gold liest sich besser */
+  color: #000;
   border: none;
   padding: clamp(10px, 3vw, 12px) clamp(15px, 5vw, 25px);
   border-radius: 40px;
@@ -267,6 +258,7 @@
     font-size: 0.8rem;
   }
 }
+
 .undo-btn {
   cursor: pointer;
   font-size: 1.4rem;
@@ -278,12 +270,11 @@
 .undo-btn:active {
   transform: scale(0.8);
 }
+
 .checkout-hint {
-  /* Sorgt dafür, dass der Balken nur so breit wie der Text ist */
   display: inline-block;
   width: fit-content;
-  align-self: flex-start; /* Verhindert das Strecken in Flex-Containern */
-
+  align-self: flex-start;
   padding: 4px 12px;
   border-radius: 8px;
   margin-top: 8px;
@@ -292,24 +283,21 @@
   text-transform: uppercase;
   letter-spacing: 1px;
   transition: all 0.3s ease;
-
-  /* Platzhalter, damit das Layout nicht springt */
   min-height: 24px;
   background: transparent;
   color: transparent;
 }
 
-/* Sichtbar machen, wenn Text enthalten ist */
 .checkout-hint:not(:empty) {
   background: rgba(0, 0, 0, 0.25) !important;
   color: white !important;
 }
 
-/* Im aktiven (goldenen) Zustand die Farben anpassen */
 .active-turn .checkout-hint:not(:empty) {
   background: rgba(0, 0, 0, 0.1) !important;
   color: rgba(0, 0, 0, 0.8) !important;
 }
+
 /* --- NEUES SETUP STYLING --- */
 
 .setup-box {
@@ -501,24 +489,23 @@
   padding: 0 15px;
 }
 
-/* Erzeunug einer dunklen Hintergrundfarbe für die Auswahl-Liste */
 #start-score option {
-  background-color: #1a1a1a !important; /* Ein sehr dunkles Grau/Schwarz */
-  color: white !important; /* Weiße Schrift */
+  background-color: #1a1a1a !important;
+  color: white !important;
   padding: 10px;
 }
 
-/* Speziell für mobile Geräte und Chrome/Safari */
 select#start-score {
-  appearance: none; /* Entfernt den Standard-Browser-Look */
+  appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
   background-image: url('data:image/svg+xml;charset=US-ASCII,<svg%20xmlns%3D"http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg"%20width%3D"292.4"%20height%3D"292.4"><path%20fill%3D"%23D4AF37"%20d%3D"M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z"%2F><%2Fsvg>');
   background-repeat: no-repeat;
   background-position: right 15px top 50%;
   background-size: 12px auto;
-  padding-right: 40px; /* Platz für den kleinen Pfeil */
+  padding-right: 40px;
 }
+
 .input-row {
   display: flex;
   gap: 10px;
@@ -526,8 +513,8 @@ select#start-score {
 
 .remove-btn {
   position: absolute;
-  right: 10px; /* Abstand vom rechten Rand des Inputs */
-  background: rgba(255, 0, 0, 0.15); /* Dezentes Rot */
+  right: 10px;
+  background: rgba(255, 0, 0, 0.15);
   border: none;
   color: #ff4d4d;
   width: 24px;
@@ -540,7 +527,7 @@ select#start-score {
   font-size: 12px;
   font-weight: bold;
   transition: all 0.2s;
-  z-index: 2; /* Damit es über dem Input liegt */
+  z-index: 2;
 }
 
 .add-player-wrapper {
@@ -569,6 +556,7 @@ select#start-score {
   margin-right: 5px;
   vertical-align: middle;
 }
+
 .exit-btn {
   display: flex;
   align-items: center;
@@ -576,7 +564,7 @@ select#start-score {
   width: 40px;
   height: 40px;
   cursor: pointer;
-  color: var(--gold, #d4af37); /* Nutzt deine Gold-Variable oder Standard */
+  color: var(--gold, #d4af37);
   transition: all 0.3s ease;
   padding: 5px;
 }
@@ -584,7 +572,6 @@ select#start-score {
 .exit-btn svg {
   width: 26px;
   height: 26px;
-  /* Ein leichter Rot-Touch beim Exit sieht oft gut aus, oder bleib bei Gold */
   stroke: #ff4d4d;
 }
 
@@ -593,7 +580,6 @@ select#start-score {
   opacity: 0.8;
 }
 
-/* Sicherstellen, dass die Header-Elemente nicht springen */
 .modern-burger-btn,
 .exit-btn {
   min-width: 40px;
@@ -607,27 +593,27 @@ select#start-score {
   border-radius: 30px 30px 0 0;
   width: 100%;
   box-sizing: border-box;
-  margin-top: auto; /* Drückt die Eingabe nach ganz unten */
+  margin-top: auto;
 }
 
 .numpad-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1px; /* Feine Trennlinie statt Lücke */
+  gap: 1px;
   max-width: 380px;
   margin: 0 auto;
-  background: rgba(255, 255, 255, 0.1); /* Farbe der Trennlinien */
+  background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(212, 175, 55, 0.2);
   border-radius: 18px;
-  overflow: hidden; /* Rundet die äußeren Ecken sauber ab */
+  overflow: hidden;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 .numpad-grid button {
   height: 58px;
-  border-radius: 0; /* Keine abgerundeten Einzeltasten mehr */
+  border-radius: 0;
   border: none;
-  background: #141414; /* Einheitliche dunkle Fläche */
+  background: #141414;
   color: #fff;
   font-size: 1.45rem;
   font-weight: 700;
@@ -638,7 +624,6 @@ select#start-score {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Klick-Effekt: Fläche leuchtet sauber gold auf */
 .numpad-grid button:active {
   background: var(--gold);
   color: #000;
@@ -650,7 +635,6 @@ select#start-score {
   font-weight: 800;
 }
 
-/* Das Eingabefeld soll sich nicht wie ein Textfeld anfühlen */
 #points-input[readonly] {
   cursor: default;
   background: transparent;
@@ -666,14 +650,13 @@ select#start-score {
   min-height: 100px;
 }
 
-/* Der einzelne runde Spieler-Chip (jetzt klickbar) */
 .player-chip {
   position: relative;
   width: 80px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  cursor: pointer; /* Zeigt, dass man draufklicken kann */
+  cursor: pointer;
   transition: transform 0.2s ease;
   animation: popIn 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
 }
@@ -699,7 +682,6 @@ select#start-score {
   position: relative;
 }
 
-/* Spezielles Styling für den Plus-Chip */
 .player-chip.add-starter .chip-avatar {
   background: rgba(255, 255, 255, 0.05);
   color: var(--gold);
@@ -708,22 +690,18 @@ select#start-score {
 }
 
 .chip-name {
-  font-size: 0.65rem; /* Etwas kleiner (vorher meist 0.75rem oder 0.8rem) */
+  font-size: 0.65rem;
   font-weight: 700;
   color: var(--gold);
   text-transform: uppercase;
   margin-top: 4px;
-
-  /* Diese 4 Zeilen sorgen dafür, dass lange Namen mit "..." abgekürzt werden */
-  max-width: 85px; /* Begrenzt die Breite auf die Chip-Größe */
-  white-space: nowrap; /* Verhindert Zeilenumbruch */
-  overflow: hidden; /* Versteckt den Überlauf */
-  text-overflow: ellipsis; /* Fügt die drei Punkte (...) ein */
-
+  max-width: 85px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: center;
 }
 
-/* Das kleine X zum Entfernen (bleibt, damit man löschen kann) */
 .remove-chip {
   position: absolute;
   top: -5px;
@@ -743,7 +721,7 @@ select#start-score {
   z-index: 5;
 }
 
-/* --- NAME PROMPT OVERLAY (Das Aufpopp-Fenster) --- */
+/* --- NAME PROMPT OVERLAY --- */
 .name-prompt-overlay {
   position: fixed;
   inset: 0;
@@ -828,35 +806,29 @@ select#start-score {
     opacity: 1;
   }
 }
-/* --- HOST/USER PROFIL STYLING --- */
 
-/* Der Avatar-Container für den eingeloggten User */
+/* --- HOST/USER PROFIL STYLING --- */
 .host-avatar {
   position: relative;
-  border: 2px solid var(--bright-gold) !important; /* Goldener Rand für dich */
+  border: 2px solid var(--bright-gold) !important;
   box-shadow: 0 0 15px rgba(212, 175, 55, 0.4);
-  background: var(
-    --btn-grad
-  ) !important; /* Falls kein Bild da ist, goldener Hintergrund */
+  background: var(--btn-grad) !important;
 }
 
-/* Das Profilbild aus Firebase */
 .avatar-img {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  object-fit: cover; /* Verhindert, dass das Bild verzerrt wird */
+  object-fit: cover;
   display: block;
 }
 
-/* Falls kein Bild da ist, der Buchstabe (Initial) */
 .avatar-initial {
   color: #000;
   font-weight: 900;
   font-size: 1.5rem;
 }
 
-/* Das kleine Zahnrad-Icon oben rechts auf deinem Chip */
 .profile-settings-icon {
   position: absolute;
   top: -2px;
@@ -876,24 +848,9 @@ select#start-score {
   z-index: 10;
 }
 
-/* Name-Tag unter deinem Profil */
 .host-user .chip-name {
   max-width: 100px;
-  color: #fff; /* Damit man dein "(Du)" besser liest */
-}
-
-/* --- ANIMATIONEN --- */
-
-/* Damit die Chips beim Laden oder Hinzufügen schön "reinschlackern" */
-@keyframes popIn {
-  0% {
-    transform: scale(0.5);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
+  color: #fff;
 }
 
 .player-chip {
@@ -923,15 +880,12 @@ select#start-score {
 }
 
 /* --- MATCH ROWS & SCORING --- */
-
 .match-row {
   padding: 12px 5px;
   display: grid;
-  /* Wir geben den Namen 1fr, aber fügen einen festen Gap ein */
   grid-template-columns: 1fr 110px 1fr;
   align-items: center;
   border-bottom: 1px solid #222;
-  /* Gap erhöht: Das ist die "Todeszone", in die kein Name darf */
   gap: 20px;
   width: 100%;
   box-sizing: border-box;
@@ -944,7 +898,6 @@ select#start-score {
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-  /* Rechter Abstand zur gelben Box */
   padding-right: 10px;
 }
 
@@ -955,9 +908,9 @@ select#start-score {
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-  /* Linker Abstand zur gelben Box */
   padding-left: 10px;
 }
+
 .score-box {
   display: flex;
   justify-content: center;
@@ -983,16 +936,12 @@ select#start-score {
 
 .score-box input:focus {
   border-color: var(--bright-gold) !important;
-  /* Strahlendes Gold für die Scores */
   box-shadow: 0 0 15px rgba(241, 196, 15, 0.4);
-  /* Etwas kräftigerer Schein */
   background: #0a0a0a;
-  /* Ganz leichtes Aufhellen des Schwarz */
   outline: none;
-  /* Entfernt Standard-Browser-Rahmen */
   transition: all 0.2s ease;
-  /* Schnelle, knackige Reaktion */
 }
+
 .rec-btn {
   background: var(--btn-grad);
   color: #000;
@@ -1033,13 +982,20 @@ select#start-score {
   margin-top: 10px !important;
 }
 
-/* Solo-Spiel auf dem Handy: Karte über fast die volle Breite */
+/* ============================================================
+   SOLO-SPIEL AUF DEM HANDY (volle Breite, nur bei 1 Spieler)
+   ============================================================ */
 @media (max-width: 767px) {
+  .score-grid[data-players="1"] {
+    flex-wrap: nowrap !important;
+  }
+
   .score-grid[data-players="1"] .p-card,
+  .score-grid[data-players="1"] .p-card:first-child:last-child,
   .score-grid[data-players="1"] .p-card:only-child {
     flex: 1 1 100% !important;
-    max-width: calc(100% - 10px) !important;
     width: calc(100% - 10px) !important;
+    max-width: calc(100% - 10px) !important;
   }
 }
 
@@ -1047,35 +1003,30 @@ select#start-score {
    TABLET OPTIMIERUNG (Breiter als 768px)
    ============================================================ */
 @media (min-width: 768px) {
-  /* 1. Das gesamte Arena-Layout entspannen */
   #counter-arena {
-    padding: 70px 20px 10px 20px; /* Mehr Platz zu den Seiten */
-    gap: 15px; /* Mehr Abstand zwischen den Elementen */
+    padding: 70px 20px 10px 20px;
+    gap: 15px;
   }
 
-  /* 2. Die Kartenhöhe begrenzen, damit unten Platz bleibt */
   .score-grid:not([data-players="3"]):not([data-players="4"])
     .p-card:only-child {
     max-height: 300px !important;
-    max-width: 550px !important; /* Auf Tablets darf die Karte etwas breiter sein */
+    max-width: 550px !important;
   }
 
-  /* 3. Das Numpad auf Tablets schmaler machen (damit es nicht über die ganze Breite geht) */
   .arena-input-section {
     max-width: 500px;
-    margin: 0 auto; /* Mittig ausrichten */
-    border-radius: 20px; /* Abgerundete Ecken auch an den Seiten */
+    margin: 0 auto;
+    border-radius: 20px;
     padding: 15px;
     background: rgba(13, 13, 13, 0.8);
   }
 
-  /* 4. Tasten etwas flacher machen, um vertikalen Platz zu sparen */
   .numpad-grid button {
     height: 60px !important;
     font-size: 1.6rem;
   }
 
-  /* 5. Die Eingabezeile (OK-Button Bereich) kompakt halten */
   .input-container-white {
     max-width: 450px;
     height: 55px;
@@ -1086,11 +1037,11 @@ select#start-score {
 @media (min-width: 768px) and (orientation: landscape) {
   .score-grid:not([data-players="3"]):not([data-players="4"])
     .p-card:only-child {
-    max-height: 220px !important; /* Noch flacher im Querformat */
+    max-height: 220px !important;
   }
 
   .numpad-grid button {
-    height: 45px !important; /* Sehr flache Tasten, damit das Numpad nicht schiebt */
+    height: 45px !important;
   }
 }
 
