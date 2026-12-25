@@ -32,7 +32,7 @@ let dartBotEnabled = false;
 let dartBotLevel = 5;
 let botTurnTimeout = null;
 
-// --- PRO AUDIO-CALLER (Web Audio API + sicherer Fallback) ---
+// --- PRO AUDIO-CALLER (Web Audio API + Keep-Alive + sicherer Fallback) ---
 const SOUND_BASE_PATH = "sounds/";
 let audioCtx = null;
 const audioBufferCache = new Map();
@@ -41,6 +41,7 @@ let isPlayingQueue = false;
 let currentSource = null;
 let onQueueComplete = null;
 let queueDelayTimeout = null;
+let keepAliveInterval = null;
 let fallbackAudioEl = new Audio();
 fallbackAudioEl.preload = "auto";
 
@@ -53,19 +54,45 @@ function unlockAudioContext() {
         audioCtx = new AudioContextClass();
       }
     }
-    if (audioCtx && audioCtx.state === "suspended") {
+    if (!audioCtx) return;
+
+    // Silent-Buffer immer abspielen, damit iOS/Safari den Context sofort freigibt
+    const buffer = audioCtx.createBuffer(1, 1, 22050);
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    source.start(0);
+
+    if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
       audioCtx.resume().catch(() => {});
     }
-    // Kurzer lautloser Puffer zum sicheren Entsperren auf iOS/Safari
-    if (audioCtx && audioCtx.state === "running") {
+  } catch (e) {
+    console.warn("AudioContext Unlock Fehler:", e);
+  }
+}
+
+function startAudioKeepAlive() {
+  if (keepAliveInterval) return;
+  keepAliveInterval = setInterval(() => {
+    if (matchEnded || !audioCtx) return;
+    try {
+      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+        audioCtx.resume().catch(() => {});
+      }
+      // Winziges, komplett unhörbares Signal hält den Handy-Lautsprecher wach
       const buffer = audioCtx.createBuffer(1, 1, 22050);
       const source = audioCtx.createBufferSource();
       source.buffer = buffer;
       source.connect(audioCtx.destination);
       source.start(0);
-    }
-  } catch (e) {
-    console.warn("AudioContext Unlock Fehler:", e);
+    } catch {}
+  }, 4000);
+}
+
+function stopAudioKeepAlive() {
+  if (keepAliveInterval) {
+    clearInterval(keepAliveInterval);
+    keepAliveInterval = null;
   }
 }
 
@@ -133,7 +160,10 @@ async function playNextInQueue() {
         window.AudioContext || window.webkitAudioContext;
       if (AudioContextClass) audioCtx = new AudioContextClass();
     }
-    if (audioCtx && audioCtx.state === "suspended") {
+    if (
+      audioCtx &&
+      (audioCtx.state === "suspended" || audioCtx.state === "interrupted")
+    ) {
       await audioCtx.resume();
     }
     if (!audioCtx || audioCtx.state !== "running") {
@@ -355,6 +385,12 @@ window.setOutMode = (mode) => {
 window.addEventListener("DOMContentLoaded", () => {
   updateDartBotUI();
   renderPlayerChips();
+});
+
+// Einmaliger globaler Unlock beim allerersten Tippen auf dem Handy
+window.addEventListener("touchstart", () => unlockAudioContext(), {
+  once: true,
+  passive: true,
 });
 
 // Profil im Match-Setup laden
@@ -779,6 +815,7 @@ function executeBotTurn() {
 
 window.startDartGame = () => {
   unlockAudioContext();
+  startAudioKeepAlive();
   clearBotTimeout();
   stopCaller();
   matchEnded = false;
@@ -896,6 +933,7 @@ window.startDartGame = () => {
 
 window.resetDartGame = () => {
   if (confirm("Match abbrechen?")) {
+    stopAudioKeepAlive();
     clearBotTimeout();
     stopCaller();
     matchEnded = true;
@@ -916,6 +954,7 @@ window.resetDartGame = () => {
 
 // --- 1. HAUPTFUNKTION: PUNKTE EINGEBEN ---
 window.submitPoints = () => {
+  unlockAudioContext();
   if (matchEnded || !dartGame || !dartGame.players) return;
   const activePlayer = dartGame.players[dartGame.activePlayerIndex];
   if (activePlayer && activePlayer.isBot) return;
@@ -994,6 +1033,7 @@ window.submitPoints = () => {
 };
 
 window.confirmDoubleAttempts = (attempts) => {
+  unlockAudioContext();
   document.getElementById("double-attempt-modal").style.display = "none";
 
   const currentPlayer = dartGame.players[0];
@@ -1021,6 +1061,7 @@ window.confirmDoubleAttempts = (attempts) => {
 
 // --- 2. CHECKOUT BESTÄTIGEN ---
 window.confirmCheckout = (checkoutDarts) => {
+  unlockAudioContext();
   document.getElementById("checkout-modal").style.display = "none";
   finalizeLegCheckout(checkoutDarts, false);
 };
@@ -1072,6 +1113,7 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
 
   if (matchWon) {
     matchEnded = true;
+    stopAudioKeepAlive();
     clearBotTimeout();
     enqueueCaller(
       [
@@ -1240,6 +1282,7 @@ window.rematchDartGame = () => {
 };
 
 window.closeMatchSummary = () => {
+  stopAudioKeepAlive();
   clearBotTimeout();
   stopCaller();
   matchEnded = true;
@@ -1284,6 +1327,7 @@ window.undoLastMove = () => {
 
 /* --- NUMPAD LOGIK --- */
 window.pressNum = (num) => {
+  unlockAudioContext();
   const input = document.getElementById("points-input");
 
   if (num === "CLR") {
