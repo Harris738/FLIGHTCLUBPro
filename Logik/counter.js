@@ -36,9 +36,28 @@ let botTurnTimeout = null;
 const SOUND_BASE_PATH = "sounds/";
 let audioQueue = [];
 let isPlayingQueue = false;
-let currentAudio = null;
+let currentAudio = new Audio(); // Eine feste Instanz für alle Browser/Handys
+currentAudio.preload = "auto";
+currentAudio.volume = 1;
+
+let audioUnlocked = false;
 let onQueueComplete = null;
 let queueDelayTimeout = null;
+
+function unlockCallerAudio() {
+  if (audioUnlocked) return;
+  try {
+    currentAudio.src = `${SOUND_BASE_PATH}game_on.mp3`;
+    const p = currentAudio.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        audioUnlocked = true;
+      }).catch(() => {});
+    }
+  } catch {}
+}
 
 function isCallerBusy() {
   return isPlayingQueue || audioQueue.length > 0 || queueDelayTimeout !== null;
@@ -52,11 +71,10 @@ function stopCaller() {
     clearTimeout(queueDelayTimeout);
     queueDelayTimeout = null;
   }
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
-    currentAudio = null;
-  }
+  currentAudio.onended = null;
+  currentAudio.onerror = null;
+  currentAudio.pause();
+  currentAudio.currentTime = 0;
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
@@ -65,7 +83,6 @@ function stopCaller() {
 function playNextInQueue() {
   if (audioQueue.length === 0) {
     isPlayingQueue = false;
-    currentAudio = null;
     const cb = onQueueComplete;
     onQueueComplete = null;
     if (typeof cb === "function") {
@@ -86,35 +103,34 @@ function playNextInQueue() {
     return;
   }
 
-  const audio = new Audio(`${SOUND_BASE_PATH}${item.file}`);
-  currentAudio = audio;
-  audio.volume = 1;
-
   const finish = () => {
-    currentAudio = null;
+    currentAudio.onended = null;
+    currentAudio.onerror = null;
     playNextInQueue();
   };
 
-  audio.addEventListener("ended", finish, { once: true });
-  audio.addEventListener(
-    "error",
-    () => {
-      if (item.fallbackText) {
-        speakFallback(item.fallbackText, finish);
-      } else {
-        finish();
-      }
-    },
-    { once: true },
-  );
-
-  audio.play().catch(() => {
+  currentAudio.onended = finish;
+  currentAudio.onerror = () => {
     if (item.fallbackText) {
       speakFallback(item.fallbackText, finish);
     } else {
       finish();
     }
-  });
+  };
+
+  currentAudio.src = `${SOUND_BASE_PATH}${item.file}`;
+  currentAudio.currentTime = 0;
+  const playPromise = currentAudio.play();
+  if (playPromise && typeof playPromise.catch === "function") {
+    playPromise.catch((err) => {
+      console.warn("Caller Audio blockiert/Fehler:", item.file, err);
+      if (item.fallbackText) {
+        speakFallback(item.fallbackText, finish);
+      } else {
+        finish();
+      }
+    });
+  }
 }
 
 function enqueueCaller(items, interrupt = true, afterDone = null) {
@@ -730,6 +746,7 @@ function executeBotTurn() {
 window.startDartGame = () => {
   clearBotTimeout();
   stopCaller();
+  unlockCallerAudio();
   matchEnded = false;
 
   if (selectedPlayers.length === 0) {
