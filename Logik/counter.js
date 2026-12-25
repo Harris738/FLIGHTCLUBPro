@@ -7,6 +7,7 @@ let dartGameHistory = null;
 let selectedPlayers = [];
 let editingPlayerIndex = null;
 let currentUserData = null;
+let matchEnded = false;
 
 // --- SETUP-EINSTELLUNGEN ---
 let selectedLengthMode = "firstto"; // "firstto" oder "bestof"
@@ -38,6 +39,10 @@ let isPlayingQueue = false;
 let currentAudio = null;
 let onQueueComplete = null;
 let queueDelayTimeout = null;
+
+function isCallerBusy() {
+  return isPlayingQueue || audioQueue.length > 0 || queueDelayTimeout !== null;
+}
 
 function stopCaller() {
   audioQueue = [];
@@ -117,7 +122,13 @@ function enqueueCaller(items, interrupt = true, afterDone = null) {
     stopCaller();
   }
   if (typeof afterDone === "function") {
-    onQueueComplete = afterDone;
+    const prevCb = onQueueComplete;
+    onQueueComplete = prevCb
+      ? () => {
+          prevCb();
+          afterDone();
+        }
+      : afterDone;
   }
   audioQueue.push(...items);
   if (!isPlayingQueue) {
@@ -181,6 +192,9 @@ function announceScoreAndNext(
       fallbackText: `${nextPlayer.score}.`,
     });
   }
+
+  // Kurze Atempause am Ende jeder Ansage
+  queue.push({ delayMs: 450 });
 
   enqueueCaller(queue, true, afterDone);
 }
@@ -610,7 +624,10 @@ function updateActiveUI(autoScheduleBot = true) {
 // --- DARTBOT WURFLOGIK ---
 function scheduleBotTurnIfNeeded() {
   clearBotTimeout();
-  if (!dartGame || !dartGame.players) return;
+  if (matchEnded || !dartGame || !dartGame.players) return;
+
+  // Niemals starten, solange der Caller noch spricht
+  if (isCallerBusy()) return;
 
   const currentPlayer = dartGame.players[dartGame.activePlayerIndex];
   const summaryModal = document.getElementById("match-summary-modal");
@@ -669,7 +686,7 @@ function generateBotScore(remaining, level) {
 }
 
 function executeBotTurn() {
-  if (!dartGame || !dartGame.players) return;
+  if (matchEnded || isCallerBusy() || !dartGame || !dartGame.players) return;
   const bot = dartGame.players[dartGame.activePlayerIndex];
   if (!bot || !bot.isBot) return;
 
@@ -713,6 +730,7 @@ function executeBotTurn() {
 window.startDartGame = () => {
   clearBotTimeout();
   stopCaller();
+  matchEnded = false;
 
   if (selectedPlayers.length === 0) {
     alert("Bitte füge mindestens einen Spieler hinzu!");
@@ -817,7 +835,7 @@ window.startDartGame = () => {
 
   updateActiveUI(false);
   enqueueCaller(
-    [{ file: "game_on.mp3", fallbackText: "Game on!" }],
+    [{ file: "game_on.mp3", fallbackText: "Game on!" }, { delayMs: 450 }],
     true,
     () => {
       scheduleBotTurnIfNeeded();
@@ -829,6 +847,7 @@ window.resetDartGame = () => {
   if (confirm("Match abbrechen?")) {
     clearBotTimeout();
     stopCaller();
+    matchEnded = true;
     if (typeof showView === "function") {
       showView("view-counter");
     }
@@ -846,7 +865,7 @@ window.resetDartGame = () => {
 
 // --- 1. HAUPTFUNKTION: PUNKTE EINGEBEN ---
 window.submitPoints = () => {
-  if (!dartGame || !dartGame.players) return;
+  if (matchEnded || !dartGame || !dartGame.players) return;
   const activePlayer = dartGame.players[dartGame.activePlayerIndex];
   if (activePlayer && activePlayer.isBot) return;
 
@@ -877,6 +896,7 @@ window.submitPoints = () => {
   }
 
   if (newScore === 0) {
+    clearBotTimeout();
     document.getElementById("checkout-modal").style.display = "flex";
     window.lastWinningVal = val;
   } else if (newScore < (isSingleOut ? 0 : 2)) {
@@ -955,6 +975,7 @@ window.confirmCheckout = (checkoutDarts) => {
 };
 
 function finalizeLegCheckout(checkoutDarts, isBotWin) {
+  clearBotTimeout();
   const currentPlayer = dartGame.players[dartGame.activePlayerIndex];
   const val = window.lastWinningVal;
 
@@ -999,6 +1020,7 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
   }
 
   if (matchWon) {
+    matchEnded = true;
     clearBotTimeout();
     enqueueCaller(
       [
@@ -1083,6 +1105,7 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
         file: "game_shot_leg.mp3",
         fallbackText: "Game shot, and the leg!",
       },
+      { delayMs: 450 },
     ],
     true,
     () => {
@@ -1160,6 +1183,7 @@ function showMatchSummary(winner) {
 window.rematchDartGame = () => {
   clearBotTimeout();
   stopCaller();
+  matchEnded = false;
   const modal = document.getElementById("match-summary-modal");
   if (modal) modal.style.display = "none";
   window.startDartGame();
@@ -1168,6 +1192,7 @@ window.rematchDartGame = () => {
 window.closeMatchSummary = () => {
   clearBotTimeout();
   stopCaller();
+  matchEnded = true;
   const modal = document.getElementById("match-summary-modal");
   if (modal) modal.style.display = "none";
 
@@ -1201,6 +1226,7 @@ window.undoLastMove = () => {
   clearBotTimeout();
   stopCaller();
   if (!dartGameHistory) return;
+  matchEnded = false;
   dartGame = JSON.parse(JSON.stringify(dartGameHistory));
   dartGameHistory = null;
   updateActiveUI(true);
