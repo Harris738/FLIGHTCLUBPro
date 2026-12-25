@@ -32,7 +32,7 @@ let dartBotEnabled = false;
 let dartBotLevel = 5;
 let botTurnTimeout = null;
 
-// --- PRO AUDIO-CALLER (Web Audio API für Handy- & DartBot-Support) ---
+// --- PRO AUDIO-CALLER (Web Audio API + sicherer Fallback) ---
 const SOUND_BASE_PATH = "sounds/";
 let audioCtx = null;
 const audioBufferCache = new Map();
@@ -41,16 +41,31 @@ let isPlayingQueue = false;
 let currentSource = null;
 let onQueueComplete = null;
 let queueDelayTimeout = null;
+let fallbackAudioEl = new Audio();
+fallbackAudioEl.preload = "auto";
 
 function unlockAudioContext() {
-  if (!audioCtx) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (AudioContextClass) {
-      audioCtx = new AudioContextClass();
+  try {
+    if (!audioCtx) {
+      const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        audioCtx = new AudioContextClass();
+      }
     }
-  }
-  if (audioCtx && audioCtx.state === "suspended") {
-    audioCtx.resume().catch(() => {});
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    // Kurzer lautloser Puffer zum sicheren Entsperren auf iOS/Safari
+    if (audioCtx && audioCtx.state === "running") {
+      const buffer = audioCtx.createBuffer(1, 1, 22050);
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioCtx.destination);
+      source.start(0);
+    }
+  } catch (e) {
+    console.warn("AudioContext Unlock Fehler:", e);
   }
 }
 
@@ -81,6 +96,10 @@ function stopCaller() {
     } catch {}
     currentSource = null;
   }
+  fallbackAudioEl.onended = null;
+  fallbackAudioEl.onerror = null;
+  fallbackAudioEl.pause();
+  fallbackAudioEl.currentTime = 0;
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
@@ -109,8 +128,17 @@ async function playNextInQueue() {
   }
 
   try {
-    unlockAudioContext();
-    if (!audioCtx) throw new Error("Kein AudioContext verfügbar");
+    if (!audioCtx) {
+      const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) audioCtx = new AudioContextClass();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      await audioCtx.resume();
+    }
+    if (!audioCtx || audioCtx.state !== "running") {
+      throw new Error("AudioContext nicht running: " + audioCtx?.state);
+    }
 
     const buffer = await loadSoundBuffer(item.file);
     const source = audioCtx.createBufferSource();
@@ -124,13 +152,24 @@ async function playNextInQueue() {
     };
     source.start(0);
   } catch (err) {
-    console.warn("Caller Audio Fehler:", item.file, err);
+    console.warn("WebAudio fehlgeschlagen, nutze HTML5 Audio:", item.file, err);
     currentSource = null;
-    if (item.fallbackText) {
-      speakFallback(item.fallbackText, playNextInQueue);
-    } else {
-      playNextInQueue();
-    }
+    fallbackAudioEl.onended = () => playNextInQueue();
+    fallbackAudioEl.onerror = () => {
+      if (item.fallbackText) {
+        speakFallback(item.fallbackText, playNextInQueue);
+      } else {
+        playNextInQueue();
+      }
+    };
+    fallbackAudioEl.src = `${SOUND_BASE_PATH}${item.file}`;
+    fallbackAudioEl.play().catch(() => {
+      if (item.fallbackText) {
+        speakFallback(item.fallbackText, playNextInQueue);
+      } else {
+        playNextInQueue();
+      }
+    });
   }
 }
 
