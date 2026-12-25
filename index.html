@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
     <title>FlightClub Pro Manager</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=5" />
     <link rel="apple-touch-icon" href="icon.png" />
     <link rel="icon" type="image/png" href="icon.png" />
   </head>
@@ -134,6 +134,55 @@
             </div>
           </div>
 
+          <!-- NEUES DARTBOT KÄSTCHEN MIT AUSKLAPPBAREM LEVEL-MENÜ -->
+          <div class="fc-bot-panel" id="dartbot-panel">
+            <div class="fc-bot-header" onclick="toggleDartBot()">
+              <div class="fc-bot-title-wrap">
+                <span class="fc-bot-icon">🤖</span>
+                <div>
+                  <div class="fc-bot-title">DartBot</div>
+                  <div class="fc-bot-subtitle" id="dartbot-status-text">
+                    Deaktiviert • Tippen zum Aktivieren
+                  </div>
+                </div>
+              </div>
+              <label class="fc-switch" onclick="event.stopPropagation()">
+                <input
+                  type="checkbox"
+                  id="dartbot-toggle"
+                  onchange="toggleDartBot(this.checked)"
+                />
+                <span class="fc-slider"></span>
+              </label>
+            </div>
+
+            <div class="fc-bot-body" id="dartbot-menu" style="display: none">
+              <div class="fc-bot-info-row">
+                <span class="fc-bot-level-badge" id="dartbot-level-badge"
+                  >Stufe 5</span
+                >
+                <span class="fc-bot-avg-display" id="dartbot-avg-display"
+                  >Ø ~55 Avg</span
+                >
+              </div>
+              <input
+                type="range"
+                id="dartbot-level-slider"
+                class="fc-bot-range"
+                min="1"
+                max="10"
+                step="1"
+                value="5"
+                oninput="updateDartBotLevel(this.value)"
+              />
+              <div class="fc-bot-scale">
+                <span>1</span>
+                <span id="dartbot-tier-label">Fortgeschritten</span>
+                <span>10</span>
+              </div>
+            </div>
+          </div>
+
           <div
             id="player-name-prompt"
             class="name-prompt-overlay"
@@ -163,7 +212,7 @@
             </div>
           </div>
 
-          <!-- NEUE SPIELEINSTELLUNGEN IM FLIGHTCLUB PRO STYLE -->
+          <!-- SPIELEINSTELLUNGEN IM FLIGHTCLUB PRO STYLE -->
           <div class="fc-settings-panel">
             <div class="fc-setting-label">SPIELEINSTELLUNGEN</div>
 
@@ -807,7 +856,7 @@
       </div>
     </div>
 
-    <!-- NEUES MATCH-SUMMARY OVERLAY -->
+    <!-- MATCH-SUMMARY OVERLAY -->
     <div
       id="match-summary-modal"
       class="match-summary-overlay"
