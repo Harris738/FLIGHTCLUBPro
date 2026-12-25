@@ -36,51 +36,44 @@ let botTurnTimeout = null;
 const SOUND_BASE_PATH = "sounds/";
 let audioQueue = [];
 let isPlayingQueue = false;
-let currentAudio = new Audio(); // Eine feste Instanz für alle Browser/Handys
+let currentAudio = new Audio();
 currentAudio.preload = "auto";
 currentAudio.volume = 1;
 
-let audioUnlocked = false;
 let onQueueComplete = null;
 let queueDelayTimeout = null;
+let safetyTimeout = null;
 
-function unlockCallerAudio() {
-  if (audioUnlocked) return;
-  try {
-    currentAudio.src = `${SOUND_BASE_PATH}game_on.mp3`;
-    const p = currentAudio.play();
-    if (p && typeof p.then === "function") {
-      p.then(() => {
-        currentAudio.pause();
-        currentAudio.currentTime = 0;
-        audioUnlocked = true;
-      }).catch(() => {});
-    }
-  } catch {}
-}
-
-function isCallerBusy() {
-  return isPlayingQueue || audioQueue.length > 0 || queueDelayTimeout !== null;
+function clearSafetyTimeout() {
+  if (safetyTimeout) {
+    clearTimeout(safetyTimeout);
+    safetyTimeout = null;
+  }
 }
 
 function stopCaller() {
   audioQueue = [];
   isPlayingQueue = false;
   onQueueComplete = null;
+  clearSafetyTimeout();
   if (queueDelayTimeout) {
     clearTimeout(queueDelayTimeout);
     queueDelayTimeout = null;
   }
   currentAudio.onended = null;
   currentAudio.onerror = null;
-  currentAudio.pause();
-  currentAudio.currentTime = 0;
+  try {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+  } catch {}
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
 }
 
 function playNextInQueue() {
+  clearSafetyTimeout();
+
   if (audioQueue.length === 0) {
     isPlayingQueue = false;
     const cb = onQueueComplete;
@@ -94,7 +87,6 @@ function playNextInQueue() {
   isPlayingQueue = true;
   const item = audioQueue.shift();
 
-  // Kurze Pause zwischen zwei Ansagen
   if (item.delayMs) {
     queueDelayTimeout = setTimeout(() => {
       queueDelayTimeout = null;
@@ -103,14 +95,22 @@ function playNextInQueue() {
     return;
   }
 
+  let finished = false;
   const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearSafetyTimeout();
     currentAudio.onended = null;
     currentAudio.onerror = null;
     playNextInQueue();
   };
 
+  // Sicherheits-Timer: falls Browser kein ended/error feuert, hängt die Queue nie
+  safetyTimeout = setTimeout(finish, 4500);
+
   currentAudio.onended = finish;
   currentAudio.onerror = () => {
+    console.warn("Caller MP3 fehlt/Fehler:", item.file);
     if (item.fallbackText) {
       speakFallback(item.fallbackText, finish);
     } else {
@@ -118,12 +118,15 @@ function playNextInQueue() {
     }
   };
 
-  currentAudio.src = `${SOUND_BASE_PATH}${item.file}`;
+  const targetSrc = `${SOUND_BASE_PATH}${item.file}`;
+  console.log("Caller spielt ab:", targetSrc);
+  currentAudio.src = targetSrc;
   currentAudio.currentTime = 0;
+
   const playPromise = currentAudio.play();
   if (playPromise && typeof playPromise.catch === "function") {
     playPromise.catch((err) => {
-      console.warn("Caller Audio blockiert/Fehler:", item.file, err);
+      console.warn("Caller play() blockiert:", item.file, err);
       if (item.fallbackText) {
         speakFallback(item.fallbackText, finish);
       } else {
@@ -152,7 +155,7 @@ function enqueueCaller(items, interrupt = true, afterDone = null) {
   }
 }
 
-// Fallback über Browser-Sprachausgabe (nur falls eine MP3 im sounds/-Ordner fehlt)
+// Fallback über Browser-Sprachausgabe (nur falls eine MP3 fehlt oder blockiert wird)
 function speakFallback(text, onDone) {
   if (!("speechSynthesis" in window) || !text) {
     if (onDone) onDone();
@@ -161,7 +164,7 @@ function speakFallback(text, onDone) {
   try {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "en-GB";
-    utterance.rate = 0.85;
+    utterance.rate = 0.88;
     utterance.pitch = 0.72;
     utterance.onend = () => onDone && onDone();
     utterance.onerror = () => onDone && onDone();
@@ -198,7 +201,7 @@ function announceScoreAndNext(
 
   // Wenn der nächste Spieler ein checkbares Finish hat: "You require X"
   if (nextPlayer && isCheckableFinish(nextPlayer.score)) {
-    queue.push({ delayMs: 350 });
+    queue.push({ delayMs: 250 });
     queue.push({
       file: "you_require.mp3",
       fallbackText: "You require",
@@ -208,9 +211,6 @@ function announceScoreAndNext(
       fallbackText: `${nextPlayer.score}.`,
     });
   }
-
-  // Kurze Atempause am Ende jeder Ansage
-  queue.push({ delayMs: 450 });
 
   enqueueCaller(queue, true, afterDone);
 }
@@ -642,15 +642,12 @@ function scheduleBotTurnIfNeeded() {
   clearBotTimeout();
   if (matchEnded || !dartGame || !dartGame.players) return;
 
-  // Niemals starten, solange der Caller noch spricht
-  if (isCallerBusy()) return;
-
   const currentPlayer = dartGame.players[dartGame.activePlayerIndex];
   const summaryModal = document.getElementById("match-summary-modal");
   const isSummaryOpen = summaryModal && summaryModal.style.display === "flex";
 
   if (currentPlayer && currentPlayer.isBot && !isSummaryOpen) {
-    // Realistische Wurfzeit: ~3.5–5.5 Sek. normal, ~4.5–7.0 Sek. im Finish-Bereich
+    // Realistische Wurfzeit ab Ansage-Ende: ~3.5–5.5 Sek. normal, ~4.5–7.0 Sek. im Finish-Bereich
     const onFinish = isCheckableFinish(currentPlayer.score);
     const minDelay = onFinish ? 4500 : 3500;
     const maxDelay = onFinish ? 7000 : 5500;
@@ -702,7 +699,7 @@ function generateBotScore(remaining, level) {
 }
 
 function executeBotTurn() {
-  if (matchEnded || isCallerBusy() || !dartGame || !dartGame.players) return;
+  if (matchEnded || !dartGame || !dartGame.players) return;
   const bot = dartGame.players[dartGame.activePlayerIndex];
   if (!bot || !bot.isBot) return;
 
@@ -746,7 +743,6 @@ function executeBotTurn() {
 window.startDartGame = () => {
   clearBotTimeout();
   stopCaller();
-  unlockCallerAudio();
   matchEnded = false;
 
   if (selectedPlayers.length === 0) {
@@ -852,7 +848,7 @@ window.startDartGame = () => {
 
   updateActiveUI(false);
   enqueueCaller(
-    [{ file: "game_on.mp3", fallbackText: "Game on!" }, { delayMs: 450 }],
+    [{ file: "game_on.mp3", fallbackText: "Game on!" }],
     true,
     () => {
       scheduleBotTurnIfNeeded();
@@ -1122,7 +1118,6 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
         file: "game_shot_leg.mp3",
         fallbackText: "Game shot, and the leg!",
       },
-      { delayMs: 450 },
     ],
     true,
     () => {
