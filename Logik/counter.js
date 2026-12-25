@@ -32,48 +32,61 @@ let dartBotEnabled = false;
 let dartBotLevel = 5;
 let botTurnTimeout = null;
 
-// --- PRO AUDIO-CALLER (MP3-ORDNER: /sounds/) ---
+// --- PRO AUDIO-CALLER (Web Audio API für Handy- & DartBot-Support) ---
 const SOUND_BASE_PATH = "sounds/";
+let audioCtx = null;
+const audioBufferCache = new Map();
 let audioQueue = [];
 let isPlayingQueue = false;
-let currentAudio = new Audio();
-currentAudio.preload = "auto";
-currentAudio.volume = 1;
-
+let currentSource = null;
 let onQueueComplete = null;
 let queueDelayTimeout = null;
-let safetyTimeout = null;
 
-function clearSafetyTimeout() {
-  if (safetyTimeout) {
-    clearTimeout(safetyTimeout);
-    safetyTimeout = null;
+function unlockAudioContext() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
   }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+async function loadSoundBuffer(filename) {
+  if (audioBufferCache.has(filename)) {
+    return audioBufferCache.get(filename);
+  }
+  const response = await fetch(`${SOUND_BASE_PATH}${filename}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status} für ${filename}`);
+  const arrayBuffer = await response.arrayBuffer();
+  const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+  audioBufferCache.set(filename, decoded);
+  return decoded;
 }
 
 function stopCaller() {
   audioQueue = [];
   isPlayingQueue = false;
   onQueueComplete = null;
-  clearSafetyTimeout();
   if (queueDelayTimeout) {
     clearTimeout(queueDelayTimeout);
     queueDelayTimeout = null;
   }
-  currentAudio.onended = null;
-  currentAudio.onerror = null;
-  try {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
-  } catch {}
+  if (currentSource) {
+    try {
+      currentSource.onended = null;
+      currentSource.stop();
+    } catch {}
+    currentSource = null;
+  }
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
 }
 
-function playNextInQueue() {
-  clearSafetyTimeout();
-
+async function playNextInQueue() {
   if (audioQueue.length === 0) {
     isPlayingQueue = false;
     const cb = onQueueComplete;
@@ -95,44 +108,29 @@ function playNextInQueue() {
     return;
   }
 
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    clearSafetyTimeout();
-    currentAudio.onended = null;
-    currentAudio.onerror = null;
-    playNextInQueue();
-  };
+  try {
+    unlockAudioContext();
+    if (!audioCtx) throw new Error("Kein AudioContext verfügbar");
 
-  // Sicherheits-Timer: falls Browser kein ended/error feuert, hängt die Queue nie
-  safetyTimeout = setTimeout(finish, 4500);
+    const buffer = await loadSoundBuffer(item.file);
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    currentSource = source;
 
-  currentAudio.onended = finish;
-  currentAudio.onerror = () => {
-    console.warn("Caller MP3 fehlt/Fehler:", item.file);
+    source.onended = () => {
+      currentSource = null;
+      playNextInQueue();
+    };
+    source.start(0);
+  } catch (err) {
+    console.warn("Caller Audio Fehler:", item.file, err);
+    currentSource = null;
     if (item.fallbackText) {
-      speakFallback(item.fallbackText, finish);
+      speakFallback(item.fallbackText, playNextInQueue);
     } else {
-      finish();
+      playNextInQueue();
     }
-  };
-
-  const targetSrc = `${SOUND_BASE_PATH}${item.file}`;
-  console.log("Caller spielt ab:", targetSrc);
-  currentAudio.src = targetSrc;
-  currentAudio.currentTime = 0;
-
-  const playPromise = currentAudio.play();
-  if (playPromise && typeof playPromise.catch === "function") {
-    playPromise.catch((err) => {
-      console.warn("Caller play() blockiert:", item.file, err);
-      if (item.fallbackText) {
-        speakFallback(item.fallbackText, finish);
-      } else {
-        finish();
-      }
-    });
   }
 }
 
@@ -741,6 +739,7 @@ function executeBotTurn() {
 }
 
 window.startDartGame = () => {
+  unlockAudioContext();
   clearBotTimeout();
   stopCaller();
   matchEnded = false;
