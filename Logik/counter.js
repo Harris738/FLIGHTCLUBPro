@@ -31,12 +31,144 @@ let dartBotEnabled = false;
 let dartBotLevel = 5;
 let botTurnTimeout = null;
 
+// --- PRO AUDIO-CALLER (MP3-ORDNER: /sounds/) ---
+const SOUND_BASE_PATH = "sounds/";
+let audioQueue = [];
+let isPlayingQueue = false;
+let currentAudio = null;
+
+function stopCaller() {
+  audioQueue = [];
+  isPlayingQueue = false;
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+function playNextInQueue() {
+  if (audioQueue.length === 0) {
+    isPlayingQueue = false;
+    currentAudio = null;
+    return;
+  }
+
+  isPlayingQueue = true;
+  const item = audioQueue.shift();
+
+  // Kurze Pause zwischen zwei Ansagen
+  if (item.delayMs) {
+    setTimeout(() => {
+      playNextInQueue();
+    }, item.delayMs);
+    return;
+  }
+
+  const audio = new Audio(`${SOUND_BASE_PATH}${item.file}`);
+  currentAudio = audio;
+  audio.volume = 1;
+
+  const finish = () => {
+    currentAudio = null;
+    playNextInQueue();
+  };
+
+  audio.addEventListener("ended", finish, { once: true });
+  audio.addEventListener(
+    "error",
+    () => {
+      if (item.fallbackText) {
+        speakFallback(item.fallbackText, finish);
+      } else {
+        finish();
+      }
+    },
+    { once: true },
+  );
+
+  audio.play().catch(() => {
+    if (item.fallbackText) {
+      speakFallback(item.fallbackText, finish);
+    } else {
+      finish();
+    }
+  });
+}
+
+function enqueueCaller(items, interrupt = true) {
+  if (interrupt) {
+    stopCaller();
+  }
+  audioQueue.push(...items);
+  if (!isPlayingQueue) {
+    playNextInQueue();
+  }
+}
+
+// Fallback über Browser-Sprachausgabe (nur falls eine MP3 im sounds/-Ordner fehlt)
+function speakFallback(text, onDone) {
+  if (!("speechSynthesis" in window) || !text) {
+    if (onDone) onDone();
+    return;
+  }
+  try {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "en-GB";
+    utterance.rate = 0.85;
+    utterance.pitch = 0.72;
+    utterance.onend = () => onDone && onDone();
+    utterance.onerror = () => onDone && onDone();
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    if (onDone) onDone();
+  }
+}
+
+function isCheckableFinish(score) {
+  if (dartGame.outMode === "single") {
+    return score >= 1 && score <= 180;
+  }
+  return score >= 2 && score <= 170 && !bogeys.includes(score);
+}
+
+function announceScoreAndNext(scoredPoints, isBust, nextPlayer) {
+  const queue = [];
+
+  if (isBust) {
+    queue.push({ file: "no_score.mp3", fallbackText: "No score." });
+  } else {
+    queue.push({
+      file: `${scoredPoints}.mp3`,
+      fallbackText:
+        scoredPoints === 180 ? "One hundred and eighty!" : `${scoredPoints}.`,
+    });
+  }
+
+  // Wenn der nächste Spieler ein checkbares Finish hat: "You require X"
+  if (nextPlayer && isCheckableFinish(nextPlayer.score)) {
+    queue.push({ delayMs: 350 });
+    queue.push({
+      file: "you_require.mp3",
+      fallbackText: "You require",
+    });
+    queue.push({
+      file: `${nextPlayer.score}.mp3`,
+      fallbackText: `${nextPlayer.score}.`,
+    });
+  }
+
+  enqueueCaller(queue, true);
+}
+
 window.toggleDartBot = (forcedState) => {
   const checkbox = document.getElementById("dartbot-toggle");
   const nextState =
     typeof forcedState === "boolean" ? forcedState : !dartBotEnabled;
 
-  // Falls Max-Spieleranzahl (4) ohne Bot schon voll ist, Hinweis geben
   if (nextState && !dartBotEnabled && selectedPlayers.length >= 4) {
     if (checkbox) checkbox.checked = false;
     alert("Maximal 4 Spieler inklusive DartBot möglich.");
@@ -257,7 +389,6 @@ function renderPlayerChips() {
     container.insertBefore(chip, plusStarter);
   });
 
-  // DartBot-Chip anzeigen, wenn aktiviert
   if (dartBotEnabled) {
     const botChip = document.createElement("div");
     botChip.className = "player-chip bot-chip";
@@ -450,7 +581,6 @@ function updateActiveUI() {
   const statusText = document.querySelector(".turn-status-bar");
   if (statusText) statusText.style.color = "var(--gold)";
 
-  // Wenn der aktive Spieler der DartBot ist, automatisch seinen Wurf auslösen
   scheduleBotTurnIfNeeded();
 }
 
@@ -466,7 +596,7 @@ function scheduleBotTurnIfNeeded() {
   if (currentPlayer && currentPlayer.isBot && !isSummaryOpen) {
     botTurnTimeout = setTimeout(() => {
       executeBotTurn();
-    }, 1000);
+    }, 1800);
   }
 }
 
@@ -474,13 +604,11 @@ function generateBotScore(remaining, level) {
   const cfg = DARTBOT_LEVELS[level] || DARTBOT_LEVELS[5];
   const isSingleOut = dartGame.outMode === "single";
 
-  // Check, ob ein Finish möglich ist
   const canCheckout = isSingleOut
     ? remaining <= 180
     : remaining <= 170 && !bogeys.includes(remaining);
 
   if (canCheckout && remaining <= 100) {
-    // Bei leichteren Restwerten etwas höhere Chance
     const bonus = remaining <= 40 ? 0.14 : remaining <= 60 ? 0.06 : 0;
     const chance = Math.min(0.9, cfg.checkoutChance + bonus);
     if (Math.random() < chance) {
@@ -491,21 +619,18 @@ function generateBotScore(remaining, level) {
     }
   }
 
-  // Normaler Scoring-Wurf um den Ziel-Average (Gauß-ähnliche Annäherung)
-  const r = (Math.random() + Math.random() + Math.random()) / 3; // 0..1, mittig konzentriert
+  const r = (Math.random() + Math.random() + Math.random()) / 3;
   let scored = Math.round(cfg.avg + (r - 0.5) * 2.4 * cfg.spread);
   scored = Math.max(0, Math.min(180, scored));
 
-  // Nicht versehentlich auf 1 oder unter 0 werfen bei Double Out
   const minLeft = isSingleOut ? 0 : 2;
   if (remaining - scored < minLeft) {
     scored = Math.max(0, Math.min(scored, Math.floor(remaining * 0.45)));
     if (remaining - scored < minLeft) {
-      scored = 0; // Bust-Absicherung -> einfach 0 Punkte
+      scored = 0;
     }
   }
 
-  // Falls er im hohen Finish-Bereich (101-170) zufällig genau trifft
   if (remaining - scored === 0) {
     return { score: remaining, checkoutDarts: 3 };
   }
@@ -523,7 +648,6 @@ function executeBotTurn() {
     bot.botLevel,
   );
 
-  // First 9 Zählung für den Bot
   if (bot.throws < 3) {
     bot.first9Total = (bot.first9Total || 0) + val;
     bot.first9Throws = (bot.first9Throws || 0) + 1;
@@ -531,7 +655,6 @@ function executeBotTurn() {
     bot.matchFirst9Throws = (bot.matchFirst9Throws || 0) + 1;
   }
 
-  // Bot checkt das Leg aus
   if (bot.score - val === 0) {
     const dartsUsed = checkoutDarts || 3;
     window.lastWinningVal = val;
@@ -539,7 +662,6 @@ function executeBotTurn() {
     return;
   }
 
-  // Normaler Bot-Wurf
   bot.score -= val;
   bot.totalPoints += val;
   bot.throws++;
@@ -551,11 +673,14 @@ function executeBotTurn() {
 
   dartGame.activePlayerIndex =
     (dartGame.activePlayerIndex + 1) % dartGame.players.length;
+  const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
   updateActiveUI();
+  announceScoreAndNext(val, false, nextPlayer);
 }
 
 window.startDartGame = () => {
   clearBotTimeout();
+  stopCaller();
 
   if (selectedPlayers.length === 0) {
     alert("Bitte füge mindestens einen Spieler hinzu!");
@@ -659,11 +784,13 @@ window.startDartGame = () => {
   }, 100);
 
   updateActiveUI();
+  enqueueCaller([{ file: "game_on.mp3", fallbackText: "Game on!" }], true);
 };
 
 window.resetDartGame = () => {
   if (confirm("Match abbrechen?")) {
     clearBotTimeout();
+    stopCaller();
     if (typeof showView === "function") {
       showView("view-counter");
     }
@@ -683,7 +810,7 @@ window.resetDartGame = () => {
 window.submitPoints = () => {
   if (!dartGame || !dartGame.players) return;
   const activePlayer = dartGame.players[dartGame.activePlayerIndex];
-  if (activePlayer && activePlayer.isBot) return; // Eingabe während Bot-Zug sperren
+  if (activePlayer && activePlayer.isBot) return;
 
   const input = document.getElementById("points-input");
   let val = parseInt(input.value);
@@ -702,7 +829,6 @@ window.submitPoints = () => {
   const newScore = oldScore - val;
   const isSingleOut = dartGame.outMode === "single";
 
-  // --- FIRST 9 ZÄHLUNG (Leg & Match für alle Spieler) ---
   if (currentPlayer.throws < 3) {
     currentPlayer.first9Total = (currentPlayer.first9Total || 0) + val;
     currentPlayer.first9Throws = (currentPlayer.first9Throws || 0) + 1;
@@ -719,7 +845,9 @@ window.submitPoints = () => {
     alert("BUST! Zu viel geworfen.");
     dartGame.activePlayerIndex =
       (dartGame.activePlayerIndex + 1) % dartGame.players.length;
+    const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
     updateActiveUI();
+    announceScoreAndNext(0, true, nextPlayer);
   } else {
     const isPotentiallyAtDouble = oldScore <= 170 && newScore <= 50;
 
@@ -742,7 +870,9 @@ window.submitPoints = () => {
       }
       dartGame.activePlayerIndex =
         (dartGame.activePlayerIndex + 1) % dartGame.players.length;
+      const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
       updateActiveUI();
+      announceScoreAndNext(val, false, nextPlayer);
     }
   }
 
@@ -769,10 +899,12 @@ window.confirmDoubleAttempts = (attempts) => {
   dartGame.activePlayerIndex =
     (dartGame.activePlayerIndex + 1) % dartGame.players.length;
 
+  const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
   updateActiveUI();
+  announceScoreAndNext(val, false, nextPlayer);
 };
 
-// --- 2. CHECKOUT BESTÄTIGEN (Mensch & Bot nutzen dieselbe saubere Funktion) ---
+// --- 2. CHECKOUT BESTÄTIGEN ---
 window.confirmCheckout = (checkoutDarts) => {
   document.getElementById("checkout-modal").style.display = "none";
   finalizeLegCheckout(checkoutDarts, false);
@@ -802,7 +934,7 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
   const matchWon =
     dartGame.legsToWin && currentPlayer.legs >= dartGame.legsToWin;
 
-  // --- PROFIL-REKORDE (nur für den angemeldeten User, nicht für den Bot) ---
+  // --- PROFIL-REKORDE ---
   if (!isBotWin && currentUser && dartGame.activePlayerIndex === 0) {
     const userRef = ref(db, "users/" + currentUser.uid);
     get(userRef).then((snapshot) => {
@@ -822,9 +954,18 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
     });
   }
 
-  // Bei Match-Gewinn -> EINEN Gesamt-Eintrag in 'user_stats' speichern & Summary anzeigen
   if (matchWon) {
     clearBotTimeout();
+    enqueueCaller(
+      [
+        {
+          file: "game_shot_match.mp3",
+          fallbackText: "Game shot, and the match!",
+        },
+      ],
+      true,
+    );
+
     if (currentUser && dartGame.players.length > 0) {
       const hostPlayer = dartGame.players[0];
       const hostWon = dartGame.activePlayerIndex === 0;
@@ -880,7 +1021,16 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
     return;
   }
 
-  // Nahtlos weiter ins nächste Leg
+  enqueueCaller(
+    [
+      {
+        file: "game_shot_leg.mp3",
+        fallbackText: "Game shot, and the leg!",
+      },
+    ],
+    true,
+  );
+
   dartGame.players.forEach((p) => {
     p.score = dartGame.startScore;
     p.totalPoints = 0;
@@ -963,6 +1113,7 @@ function showMatchSummary(winner) {
 
 window.rematchDartGame = () => {
   clearBotTimeout();
+  stopCaller();
   const modal = document.getElementById("match-summary-modal");
   if (modal) modal.style.display = "none";
   window.startDartGame();
@@ -970,6 +1121,7 @@ window.rematchDartGame = () => {
 
 window.closeMatchSummary = () => {
   clearBotTimeout();
+  stopCaller();
   const modal = document.getElementById("match-summary-modal");
   if (modal) modal.style.display = "none";
 
@@ -1001,6 +1153,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 window.undoLastMove = () => {
   clearBotTimeout();
+  stopCaller();
   if (!dartGameHistory) return;
   dartGame = JSON.parse(JSON.stringify(dartGameHistory));
   dartGameHistory = null;
