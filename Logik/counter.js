@@ -594,9 +594,16 @@ function scheduleBotTurnIfNeeded() {
   const isSummaryOpen = summaryModal && summaryModal.style.display === "flex";
 
   if (currentPlayer && currentPlayer.isBot && !isSummaryOpen) {
+    // Realistische Wurfzeit: ~3.5–5.5 Sek. normal, ~4.5–7.0 Sek. im Finish-Bereich
+    const onFinish = isCheckableFinish(currentPlayer.score);
+    const minDelay = onFinish ? 4500 : 3500;
+    const maxDelay = onFinish ? 7000 : 5500;
+    const throwDelay =
+      Math.floor(Math.random() * (maxDelay - minDelay + 1)) + minDelay;
+
     botTurnTimeout = setTimeout(() => {
       executeBotTurn();
-    }, 1800);
+    }, throwDelay);
   }
 }
 
