@@ -36,10 +36,17 @@ const SOUND_BASE_PATH = "sounds/";
 let audioQueue = [];
 let isPlayingQueue = false;
 let currentAudio = null;
+let onQueueComplete = null;
+let queueDelayTimeout = null;
 
 function stopCaller() {
   audioQueue = [];
   isPlayingQueue = false;
+  onQueueComplete = null;
+  if (queueDelayTimeout) {
+    clearTimeout(queueDelayTimeout);
+    queueDelayTimeout = null;
+  }
   if (currentAudio) {
     currentAudio.pause();
     currentAudio.currentTime = 0;
@@ -54,6 +61,11 @@ function playNextInQueue() {
   if (audioQueue.length === 0) {
     isPlayingQueue = false;
     currentAudio = null;
+    const cb = onQueueComplete;
+    onQueueComplete = null;
+    if (typeof cb === "function") {
+      cb();
+    }
     return;
   }
 
@@ -62,7 +74,8 @@ function playNextInQueue() {
 
   // Kurze Pause zwischen zwei Ansagen
   if (item.delayMs) {
-    setTimeout(() => {
+    queueDelayTimeout = setTimeout(() => {
+      queueDelayTimeout = null;
       playNextInQueue();
     }, item.delayMs);
     return;
@@ -99,9 +112,12 @@ function playNextInQueue() {
   });
 }
 
-function enqueueCaller(items, interrupt = true) {
+function enqueueCaller(items, interrupt = true, afterDone = null) {
   if (interrupt) {
     stopCaller();
+  }
+  if (typeof afterDone === "function") {
+    onQueueComplete = afterDone;
   }
   audioQueue.push(...items);
   if (!isPlayingQueue) {
@@ -135,7 +151,12 @@ function isCheckableFinish(score) {
   return score >= 2 && score <= 170 && !bogeys.includes(score);
 }
 
-function announceScoreAndNext(scoredPoints, isBust, nextPlayer) {
+function announceScoreAndNext(
+  scoredPoints,
+  isBust,
+  nextPlayer,
+  afterDone = null,
+) {
   const queue = [];
 
   if (isBust) {
@@ -161,7 +182,7 @@ function announceScoreAndNext(scoredPoints, isBust, nextPlayer) {
     });
   }
 
-  enqueueCaller(queue, true);
+  enqueueCaller(queue, true, afterDone);
 }
 
 window.toggleDartBot = (forcedState) => {
@@ -547,7 +568,7 @@ function clearBotTimeout() {
 }
 
 // --- UI LOGIK ---
-function updateActiveUI() {
+function updateActiveUI(autoScheduleBot = true) {
   dartGame.players.forEach((player, index) => {
     const pNum = index + 1;
     const card = document.getElementById(`side-p${pNum}`);
@@ -581,7 +602,9 @@ function updateActiveUI() {
   const statusText = document.querySelector(".turn-status-bar");
   if (statusText) statusText.style.color = "var(--gold)";
 
-  scheduleBotTurnIfNeeded();
+  if (autoScheduleBot) {
+    scheduleBotTurnIfNeeded();
+  }
 }
 
 // --- DARTBOT WURFLOGIK ---
@@ -681,8 +704,10 @@ function executeBotTurn() {
   dartGame.activePlayerIndex =
     (dartGame.activePlayerIndex + 1) % dartGame.players.length;
   const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
-  updateActiveUI();
-  announceScoreAndNext(val, false, nextPlayer);
+  updateActiveUI(false);
+  announceScoreAndNext(val, false, nextPlayer, () => {
+    scheduleBotTurnIfNeeded();
+  });
 }
 
 window.startDartGame = () => {
@@ -790,8 +815,14 @@ window.startDartGame = () => {
     if (input) input.focus();
   }, 100);
 
-  updateActiveUI();
-  enqueueCaller([{ file: "game_on.mp3", fallbackText: "Game on!" }], true);
+  updateActiveUI(false);
+  enqueueCaller(
+    [{ file: "game_on.mp3", fallbackText: "Game on!" }],
+    true,
+    () => {
+      scheduleBotTurnIfNeeded();
+    },
+  );
 };
 
 window.resetDartGame = () => {
@@ -853,8 +884,10 @@ window.submitPoints = () => {
     dartGame.activePlayerIndex =
       (dartGame.activePlayerIndex + 1) % dartGame.players.length;
     const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
-    updateActiveUI();
-    announceScoreAndNext(0, true, nextPlayer);
+    updateActiveUI(false);
+    announceScoreAndNext(0, true, nextPlayer, () => {
+      scheduleBotTurnIfNeeded();
+    });
   } else {
     const isPotentiallyAtDouble = oldScore <= 170 && newScore <= 50;
 
@@ -878,8 +911,10 @@ window.submitPoints = () => {
       dartGame.activePlayerIndex =
         (dartGame.activePlayerIndex + 1) % dartGame.players.length;
       const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
-      updateActiveUI();
-      announceScoreAndNext(val, false, nextPlayer);
+      updateActiveUI(false);
+      announceScoreAndNext(val, false, nextPlayer, () => {
+        scheduleBotTurnIfNeeded();
+      });
     }
   }
 
@@ -907,8 +942,10 @@ window.confirmDoubleAttempts = (attempts) => {
     (dartGame.activePlayerIndex + 1) % dartGame.players.length;
 
   const nextPlayer = dartGame.players[dartGame.activePlayerIndex];
-  updateActiveUI();
-  announceScoreAndNext(val, false, nextPlayer);
+  updateActiveUI(false);
+  announceScoreAndNext(val, false, nextPlayer, () => {
+    scheduleBotTurnIfNeeded();
+  });
 };
 
 // --- 2. CHECKOUT BESTÄTIGEN ---
@@ -1028,16 +1065,6 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
     return;
   }
 
-  enqueueCaller(
-    [
-      {
-        file: "game_shot_leg.mp3",
-        fallbackText: "Game shot, and the leg!",
-      },
-    ],
-    true,
-  );
-
   dartGame.players.forEach((p) => {
     p.score = dartGame.startScore;
     p.totalPoints = 0;
@@ -1049,7 +1076,19 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
   dartGame.activePlayerIndex =
     (dartGame.activePlayerIndex + 1) % dartGame.players.length;
 
-  updateActiveUI();
+  updateActiveUI(false);
+  enqueueCaller(
+    [
+      {
+        file: "game_shot_leg.mp3",
+        fallbackText: "Game shot, and the leg!",
+      },
+    ],
+    true,
+    () => {
+      scheduleBotTurnIfNeeded();
+    },
+  );
 }
 
 // --- MATCH-SUMMARY FUNKTIONEN ---
@@ -1164,7 +1203,7 @@ window.undoLastMove = () => {
   if (!dartGameHistory) return;
   dartGame = JSON.parse(JSON.stringify(dartGameHistory));
   dartGameHistory = null;
-  updateActiveUI();
+  updateActiveUI(true);
 };
 
 /* --- NUMPAD LOGIK --- */
