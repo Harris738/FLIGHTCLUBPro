@@ -14,6 +14,7 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 SPECIAL_CALLS = {
     "game_on": "Game on!",
     "game_shot_leg": "Game shot, and the leg!",
+    "game_shot_set": "Game shot, and the set!",
     "game_shot_match": "Game shot, and the match!",
     "no_score": "No score!",
     "you_require": "You require",

@@ -520,6 +520,10 @@
   align-items: stretch;
 }
 
+.fc-length-grid.fc-length-grid-3 {
+  grid-template-columns: 1fr 78px 1fr;
+}
+
 .fc-length-modes {
   display: flex;
   flex-direction: column;

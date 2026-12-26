@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
     <title>FlightClub Pro Manager</title>
-    <link rel="stylesheet" href="style.css?v=7" />
+    <link rel="stylesheet" href="style.css?v=9" />
     <link rel="apple-touch-icon" href="icon.png" />
     <link rel="icon" type="image/png" href="icon.png" />
   </head>
@@ -216,7 +216,8 @@
           <div class="fc-settings-panel">
             <div class="fc-setting-label">SPIELEINSTELLUNGEN</div>
 
-            <div class="fc-length-grid">
+            <div class="fc-length-grid fc-length-grid-3">
+              <!-- Links: Best of / First to -->
               <div class="fc-length-modes">
                 <button
                   type="button"
@@ -236,12 +237,13 @@
                 </button>
               </div>
 
+              <!-- Mitte: Anzahl-Spinner -->
               <div class="fc-leg-spinner">
                 <button
                   type="button"
                   class="fc-spinner-arrow"
                   onclick="changeLegsCount(1)"
-                  aria-label="Legs erhöhen"
+                  aria-label="Anzahl erhöhen"
                 >
                   <svg
                     width="18"
@@ -261,7 +263,7 @@
                   type="button"
                   class="fc-spinner-arrow"
                   onclick="changeLegsCount(-1)"
-                  aria-label="Legs verringern"
+                  aria-label="Anzahl verringern"
                 >
                   <svg
                     width="18"
@@ -275,6 +277,26 @@
                   >
                     <polyline points="6 9 12 15 18 9"></polyline>
                   </svg>
+                </button>
+              </div>
+
+              <!-- Rechts: Legs / Sets -->
+              <div class="fc-length-modes">
+                <button
+                  type="button"
+                  id="btn-unit-legs"
+                  class="fc-pill-btn active"
+                  onclick="setLengthUnit('legs')"
+                >
+                  Legs
+                </button>
+                <button
+                  type="button"
+                  id="btn-unit-sets"
+                  class="fc-pill-btn"
+                  onclick="setLengthUnit('sets')"
+                >
+                  Sets
                 </button>
               </div>
             </div>
@@ -338,7 +360,11 @@
           </div>
           <div class="p-score" id="score-p1">501</div>
           <div class="checkout-hint" id="co-p1"></div>
-          <div class="p-leg-score" id="leg-count-p1">0</div>
+          <div class="p-leg-score">
+            <span id="set-wrap-p1" style="display: none"
+              >S: <span id="set-count-p1">0</span> | L: </span
+            ><span id="leg-count-p1">0</span>
+          </div>
           <div class="p-footer-stats" id="avg-p1">3-Dart Avg. 0.00</div>
         </div>
 
@@ -348,7 +374,11 @@
           </div>
           <div class="p-score" id="score-p2">501</div>
           <div class="checkout-hint" id="co-p2"></div>
-          <div class="p-leg-score" id="leg-count-p2">0</div>
+          <div class="p-leg-score">
+            <span id="set-wrap-p2" style="display: none"
+              >S: <span id="set-count-p2">0</span> | L: </span
+            ><span id="leg-count-p2">0</span>
+          </div>
           <div class="p-footer-stats" id="avg-p2">3-Dart Avg. 0.00</div>
         </div>
 
@@ -358,7 +388,11 @@
           </div>
           <div class="p-score" id="score-p3">501</div>
           <div class="checkout-hint" id="co-p3"></div>
-          <div class="p-leg-score" id="leg-count-p3">0</div>
+          <div class="p-leg-score">
+            <span id="set-wrap-p3" style="display: none"
+              >S: <span id="set-count-p3">0</span> | L: </span
+            ><span id="leg-count-p3">0</span>
+          </div>
           <div class="p-footer-stats" id="avg-p3">3-Dart Avg. 0.00</div>
         </div>
 
@@ -368,7 +402,11 @@
           </div>
           <div class="p-score" id="score-p4">501</div>
           <div class="checkout-hint" id="co-p4"></div>
-          <div class="p-leg-score" id="leg-count-p4">0</div>
+          <div class="p-leg-score">
+            <span id="set-wrap-p4" style="display: none"
+              >S: <span id="set-count-p4">0</span> | L: </span
+            ><span id="leg-count-p4">0</span>
+          </div>
           <div class="p-footer-stats" id="avg-p4">3-Dart Avg. 0.00</div>
         </div>
       </div>
@@ -887,7 +925,7 @@
 
     <script type="module" src="Logik/config.js"></script>
     <script type="module" src="Logik/auth.js"></script>
-    <script type="module" src="Logik/counter.js"></script>
+    <script type="module" src="Logik/counter.js?v=3"></script>
     <script type="module" src="Logik/event.js"></script>
     <script type="module" src="Logik/app.js?v=2.0"></script>
   </body>

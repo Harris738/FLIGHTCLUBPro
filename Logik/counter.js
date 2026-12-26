@@ -10,7 +10,9 @@ let currentUserData = null;
 let matchEnded = false;
 
 // --- SETUP-EINSTELLUNGEN ---
+const LEGS_PER_SET = 3; // Darts-WM-Regel: 3 Legs = 1 Satz
 let selectedLengthMode = "firstto"; // "firstto" oder "bestof"
+let selectedLengthUnit = "legs"; // "legs" oder "sets"
 let selectedLegsCount = 3;
 let selectedOutMode = "double"; // "double" oder "single"
 
@@ -56,7 +58,6 @@ function unlockAudioContext() {
     }
     if (!audioCtx) return;
 
-    // Silent-Buffer immer abspielen, damit iOS/Safari den Context sofort freigibt
     const buffer = audioCtx.createBuffer(1, 1, 22050);
     const source = audioCtx.createBufferSource();
     source.buffer = buffer;
@@ -79,7 +80,6 @@ function startAudioKeepAlive() {
       if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
         audioCtx.resume().catch(() => {});
       }
-      // Winziges, komplett unhörbares Signal hält den Handy-Lautsprecher wach
       const buffer = audioCtx.createBuffer(1, 1, 22050);
       const source = audioCtx.createBufferSource();
       source.buffer = buffer;
@@ -266,7 +266,6 @@ function announceScoreAndNext(
     });
   }
 
-  // Wenn der nächste Spieler ein checkbares Finish hat: "You require X"
   if (nextPlayer && isCheckableFinish(nextPlayer.score)) {
     queue.push({ delayMs: 250 });
     queue.push({
@@ -341,6 +340,16 @@ window.setLengthMode = (mode) => {
     selectedLegsCount += 1;
     updateLegsDisplay();
   }
+};
+
+window.setLengthUnit = (unit) => {
+  selectedLengthUnit = unit;
+  document
+    .getElementById("btn-unit-legs")
+    ?.classList.toggle("active", unit === "legs");
+  document
+    .getElementById("btn-unit-sets")
+    ?.classList.toggle("active", unit === "sets");
 };
 
 window.changeLegsCount = (delta) => {
@@ -672,6 +681,8 @@ function clearBotTimeout() {
 
 // --- UI LOGIK ---
 function updateActiveUI(autoScheduleBot = true) {
+  const isSetMode = dartGame.lengthUnit === "sets";
+
   dartGame.players.forEach((player, index) => {
     const pNum = index + 1;
     const card = document.getElementById(`side-p${pNum}`);
@@ -683,6 +694,11 @@ function updateActiveUI(autoScheduleBot = true) {
       document.getElementById(`avg-p${pNum}`).innerText = `3-Dart Avg. ${avg}`;
       document.getElementById(`score-p${pNum}`).innerText = player.score;
       document.getElementById(`leg-count-p${pNum}`).innerText = player.legs;
+
+      const setWrap = document.getElementById(`set-wrap-p${pNum}`);
+      const setCount = document.getElementById(`set-count-p${pNum}`);
+      if (setWrap) setWrap.style.display = isSetMode ? "inline" : "none";
+      if (setCount) setCount.innerText = player.sets || 0;
 
       const path = getCheckout(player.score);
       const coDisplay = document.getElementById(`co-p${pNum}`);
@@ -720,7 +736,6 @@ function scheduleBotTurnIfNeeded() {
   const isSummaryOpen = summaryModal && summaryModal.style.display === "flex";
 
   if (currentPlayer && currentPlayer.isBot && !isSummaryOpen) {
-    // Realistische Wurfzeit ab Ansage-Ende: ~3.5–5.5 Sek. normal, ~4.5–7.0 Sek. im Finish-Bereich
     const onFinish = isCheckableFinish(currentPlayer.score);
     const minDelay = onFinish ? 4500 : 3500;
     const maxDelay = onFinish ? 7000 : 5500;
@@ -836,16 +851,21 @@ window.startDartGame = () => {
   if (abortBtn) abortBtn.style.display = "flex";
 
   const s = parseInt(document.getElementById("start-score").value);
-  const legsToWin =
+  const targetToWin =
     selectedLengthMode === "bestof"
       ? Math.ceil(selectedLegsCount / 2)
       : selectedLegsCount;
+
+  const isSetMode = selectedLengthUnit === "sets";
+  const legsToWin = isSetMode ? null : targetToWin;
+  const setsToWin = isSetMode ? targetToWin : null;
 
   let players = selectedPlayers.map((name) => ({
     name: name,
     isBot: false,
     score: s,
     legs: 0,
+    sets: 0,
     totalPoints: 0,
     throws: 0,
     first9Total: 0,
@@ -868,6 +888,7 @@ window.startDartGame = () => {
       targetAvg: cfg.avg,
       score: s,
       legs: 0,
+      sets: 0,
       totalPoints: 0,
       throws: 0,
       first9Total: 0,
@@ -893,8 +914,11 @@ window.startDartGame = () => {
     startScore: s,
     outMode: selectedOutMode,
     lengthMode: selectedLengthMode,
+    lengthUnit: selectedLengthUnit, // "legs" oder "sets"
     targetLegs: selectedLegsCount,
     legsToWin: legsToWin,
+    setsToWin: setsToWin,
+    legsPerSet: LEGS_PER_SET,
   };
   dartGameHistory = null;
 
@@ -1088,8 +1112,27 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
 
   currentPlayer.legs++;
 
-  const matchWon =
-    dartGame.legsToWin && currentPlayer.legs >= dartGame.legsToWin;
+  const isSetMode = dartGame.lengthUnit === "sets";
+  let setWon = false;
+  let matchWon = false;
+
+  if (isSetMode) {
+    // 3 Legs = 1 Satz gewonnen (Darts-WM-Regel)
+    if (currentPlayer.legs >= (dartGame.legsPerSet || LEGS_PER_SET)) {
+      setWon = true;
+      currentPlayer.sets = (currentPlayer.sets || 0) + 1;
+
+      dartGame.players.forEach((p) => {
+        p.legs = 0;
+      });
+
+      if (dartGame.setsToWin && currentPlayer.sets >= dartGame.setsToWin) {
+        matchWon = true;
+      }
+    }
+  } else {
+    matchWon = dartGame.legsToWin && currentPlayer.legs >= dartGame.legsToWin;
+  }
 
   // --- PROFIL-REKORDE ---
   if (!isBotWin && currentUser && dartGame.activePlayerIndex === 0) {
@@ -1128,10 +1171,7 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
     if (currentUser && dartGame.players.length > 0) {
       const hostPlayer = dartGame.players[0];
       const hostWon = dartGame.activePlayerIndex === 0;
-      const modeLabel =
-        dartGame.lengthMode === "bestof"
-          ? `Best of ${dartGame.targetLegs}`
-          : `First to ${dartGame.targetLegs}`;
+      const modeLabel = `${dartGame.lengthMode === "bestof" ? "Best of" : "First to"} ${dartGame.targetLegs} ${isSetMode ? "Sets" : "Legs"}`;
       const outShort = dartGame.outMode === "single" ? "SO" : "DO";
 
       const matchAvg =
@@ -1150,7 +1190,9 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
             )
           : 0;
 
-      const scoreString = dartGame.players.map((p) => p.legs).join(":");
+      const scoreString = isSetMode
+        ? dartGame.players.map((p) => p.sets || 0).join(":")
+        : dartGame.players.map((p) => p.legs).join(":");
       const matchName =
         dartGame.players.length > 1
           ? `${modeLabel} • ${dartGame.startScore} (${outShort}) — ${scoreString}`
@@ -1194,10 +1236,15 @@ function finalizeLegCheckout(checkoutDarts, isBotWin) {
   updateActiveUI(false);
   enqueueCaller(
     [
-      {
-        file: "game_shot_leg.mp3",
-        fallbackText: "Game shot, and the leg!",
-      },
+      setWon
+        ? {
+            file: "game_shot_set.mp3",
+            fallbackText: "Game shot, and the set!",
+          }
+        : {
+            file: "game_shot_leg.mp3",
+            fallbackText: "Game shot, and the leg!",
+          },
     ],
     true,
     () => {
@@ -1211,14 +1258,12 @@ function showMatchSummary(winner) {
   const modal = document.getElementById("match-summary-modal");
   if (!modal) return;
 
+  const isSetMode = dartGame.lengthUnit === "sets";
   const winnerEl = document.getElementById("summary-winner-name");
   const metaEl = document.getElementById("summary-match-meta");
   const listEl = document.getElementById("summary-players-list");
 
-  const modeLabel =
-    dartGame.lengthMode === "bestof"
-      ? `Best of ${dartGame.targetLegs}`
-      : `First to ${dartGame.targetLegs}`;
+  const modeLabel = `${dartGame.lengthMode === "bestof" ? "Best of" : "First to"} ${dartGame.targetLegs} ${isSetMode ? "Sets" : "Legs"}`;
   const outLabel = dartGame.outMode === "single" ? "Single Out" : "Double Out";
 
   if (winnerEl) winnerEl.innerText = winner.name.toUpperCase();
@@ -1238,12 +1283,13 @@ function showMatchSummary(winner) {
             : "0.00";
         const bestLeg = p.bestLegDarts ? `${p.bestLegDarts} Darts` : "-";
         const isWinner = p.name === winner.name;
+        const scoreLabel = isSetMode ? `${p.sets || 0} Sets` : `${p.legs} Legs`;
 
         return `
           <div class="summary-player-card ${isWinner ? "is-winner" : ""}">
             <div class="summary-player-header">
               <span class="summary-player-name">${p.isBot ? "🤖 " : ""}${p.name} ${isWinner ? "🏆" : ""}</span>
-              <span class="summary-player-legs">${p.legs} Legs</span>
+              <span class="summary-player-legs">${scoreLabel}</span>
             </div>
             <div class="summary-stats-grid">
               <div class="summary-stat-item">
