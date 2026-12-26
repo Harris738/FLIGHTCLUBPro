@@ -267,19 +267,23 @@ window.loadProStats = () => {
       const trendIcon = isBetter ? "📈" : "📉";
       const trendColor = isBetter ? "var(--qualify-green)" : "var(--danger)";
 
-      // Badge für SIEG / NIEDERLAGE (nur wenn mehrere Spieler beteiligt waren)
+      // Badge für GEWONNEN / VERLOREN in eigener Reihe (nur wenn mehrere Spieler beteiligt waren)
       let resultBadge = "";
       if (
         match.players &&
         match.players.length > 1 &&
         typeof match.won === "boolean"
       ) {
-        const badgeText = match.won ? "SIEG" : "NIEDERLAGE";
+        const badgeText = match.won ? "GEWONNEN" : "VERLOREN";
         const badgeColor = match.won ? "var(--qualify-green)" : "var(--danger)";
         const badgeBg = match.won
           ? "rgba(46, 204, 113, 0.15)"
           : "rgba(231, 76, 60, 0.15)";
-        resultBadge = `<span style="display:inline-block; margin-left:6px; padding:2px 7px; border-radius:6px; font-size:0.62rem; font-weight:900; letter-spacing:0.5px; color:${badgeColor}; background:${badgeBg}; border:1px solid ${badgeColor}; vertical-align:middle;">${badgeText}</span>`;
+        resultBadge = `
+          <div style="margin-top:4px;">
+            <span style="display:inline-block; padding:2px 7px; border-radius:6px; font-size:0.62rem; font-weight:900; letter-spacing:0.5px; color:${badgeColor}; background:${badgeBg}; border:1px solid ${badgeColor};">${badgeText}</span>
+          </div>
+        `;
       }
 
       const bestLegVal = match.bestLeg || match.dartsUsed || "?";
@@ -296,8 +300,8 @@ window.loadProStats = () => {
         <div style="flex:1;">
           <div style="font-weight:bold; color:#fff; font-size:0.9rem;">
             ${match.name} <span style="opacity:0.55; font-weight:normal; font-size:0.75rem;">(${date})</span>
-            ${resultBadge}
           </div>
+          ${resultBadge}
           <div style="font-size:0.7rem; color:var(--gold); margin-top:4px;">
             AVG: ${avgVal} | 1st 9: ${f9Val} | Bestes Leg: ${bestLegVal} Darts
           </div>
