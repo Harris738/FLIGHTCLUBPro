@@ -90,7 +90,9 @@
 .score-grid[data-players="3"] .p-card:not(.active-turn) .p-leg-score,
 .score-grid[data-players="4"] .p-card:not(.active-turn) .p-leg-score,
 .score-grid[data-players="3"] .p-card:not(.active-turn) .checkout-hint,
-.score-grid[data-players="4"] .p-card:not(.active-turn) .checkout-hint {
+.score-grid[data-players="4"] .p-card:not(.active-turn) .checkout-hint,
+.score-grid[data-players="3"] .p-card:not(.active-turn) .p-bot-lvl,
+.score-grid[data-players="4"] .p-card:not(.active-turn) .p-bot-lvl {
   display: none !important;
 }
 
@@ -137,6 +139,15 @@
   color: inherit;
 }
 
+.p-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  position: relative;
+  z-index: 2;
+  max-width: calc(100% - 75px);
+}
+
 .p-name-tag {
   font-weight: 900;
   font-size: 0.75rem;
@@ -144,6 +155,21 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.1;
+}
+
+.p-bot-lvl {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  opacity: 0.75;
+  line-height: 1.1;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 2px;
+  white-space: nowrap;
 }
 
 .p-leg-score {

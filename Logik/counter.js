@@ -700,6 +700,15 @@ function updateActiveUI(autoScheduleBot = true) {
       if (setWrap) setWrap.style.display = isSetMode ? "inline" : "none";
       if (setCount) setCount.innerText = player.sets || 0;
 
+      const nameTag = document.getElementById(`disp-p${pNum}-name`);
+      if (nameTag) {
+        if (player.isBot) {
+          nameTag.innerHTML = `DartBot<div class="p-bot-lvl">Lvl ${player.botLevel}</div>`;
+        } else {
+          nameTag.innerText = player.name;
+        }
+      }
+
       const path = getCheckout(player.score);
       const coDisplay = document.getElementById(`co-p${pNum}`);
       if (coDisplay) {
@@ -928,7 +937,13 @@ window.startDartGame = () => {
       if (i <= players.length) {
         card.style.display = "flex";
         const nameTag = document.getElementById(`disp-p${i}-name`);
-        if (nameTag) nameTag.innerText = players[i - 1].name;
+        if (nameTag) {
+          if (players[i - 1].isBot) {
+            nameTag.innerHTML = `DartBot<div class="p-bot-lvl">Lvl ${players[i - 1].botLevel}</div>`;
+          } else {
+            nameTag.innerText = players[i - 1].name;
+          }
+        }
         const scoreTag = document.getElementById(`score-p${i}`);
         if (scoreTag) scoreTag.innerText = s;
       } else {
